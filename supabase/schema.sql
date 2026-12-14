@@ -102,6 +102,9 @@ create table if not exists public.user_preferences (
   day_type text not null default 'training' check (day_type in ('training', 'rest')),
   eating_mode text not null default 'standard' check (eating_mode in ('standard', 'lowappetite', 'recovery')),
   notifications jsonb not null default '{}'::jsonb,
+  daily_habits jsonb not null default '{"water":false,"steps":false,"proteinFirst":false,"sleep":false}'::jsonb,
+  habits_date date,
+  workout_progress jsonb not null default '{}'::jsonb,
   updated_at timestamptz not null default now()
 );
 
