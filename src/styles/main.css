@@ -22,6 +22,50 @@
   box-shadow: 0 4px 14px rgba(249, 115, 22, 0.35);
 }
 
+nav[aria-label="Main navigation"] {
+  scrollbar-width: none;
+}
+
+nav[aria-label="Main navigation"]::-webkit-scrollbar {
+  display: none;
+}
+
+.admin-field {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.35rem;
+  color: #CBD5E1;
+  font-size: 0.75rem;
+}
+
+.admin-char-counter {
+  align-self: flex-end;
+  color: #94A3B8;
+  font-size: 0.65rem;
+  line-height: 1;
+}
+
+.admin-primary-btn {
+  background-color: #F97316;
+  color: #FFFFFF;
+}
+
+.admin-primary-btn:hover { background-color: #EA580C; }
+
+.admin-secondary-btn {
+  border: 1px solid #475569;
+  background-color: transparent;
+  color: #CBD5E1;
+}
+
+.admin-secondary-btn:hover { background-color: rgba(148, 163, 184, 0.12); }
+
+@media (max-width: 420px) {
+  nav[aria-label="Main navigation"] { gap: 0.125rem; }
+  nav[aria-label="Main navigation"] .tab-btn { padding-inline: 0.55rem; }
+}
+
 /* Light Mode Overrides */
 html.light body { background-color: #F1F5F9; color: #0F172A; }
 html.light header, html.light footer { background-color: rgba(255, 255, 255, 0.95); border-color: #CBD5E1; }
@@ -34,6 +78,7 @@ html.light .bg-obsidian, html.light .bg-obsidian\/70, html.light .bg-obsidian\/6
   background-color: #F8FAFC !important;
   color: #0F172A;
 }
+html.light .bg-obsidian\/50 { background-color: #F8FAFC !important; color: #0F172A; }
 html.light .bg-surface { background-color: #E2E8F0 !important; color: #0F172A; }
 html.light .border-borderc { border-color: #CBD5E1 !important; }
 html.light .text-white { color: #0F172A !important; }
@@ -44,4 +89,10 @@ html.light .text-mint { color: #059669 !important; }
 html.light .text-skyc { color: #0284C7 !important; }
 html.light .text-amberc { color: #B45309 !important; }
 html.light .tab-btn.active, html.light .bg-ember, html.light .bg-ember * { color: #FFFFFF !important; }
+html.light #btn-sos-open { background-color: #FEE2E2 !important; border-color: #FCA5A5 !important; color: #991B1B !important; }
+html.light .admin-field { color: #334155; }
+html.light .admin-char-counter { color: #64748B; }
+html.light .admin-primary-btn { background-color: #C2410C; color: #FFFFFF; }
+html.light .admin-primary-btn:hover { background-color: #9A3412; }
+html.light .admin-secondary-btn { border-color: #94A3B8; color: #334155; }
 html.light input, html.light select { background-color: #FFFFFF !important; color: #0F172A !important; border-color: #CBD5E1 !important; }
