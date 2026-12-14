@@ -42,6 +42,7 @@ export function sanitizeImportedState(raw, defaultState, todayStr = getTodayStr(
 
   const cleanMeals = Array.isArray(raw.loggedMeals)
     ? raw.loggedMeals.slice(0, 100).map((m) => ({
+        ...(typeof m?.id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(m.id) ? { id: m.id } : {}),
         name: String(m?.name || 'Meal').slice(0, 80),
         kcal: Math.max(0, Math.min(6000, Number(m?.kcal) || 0)),
         pro: Math.max(0, Math.min(400, Number(m?.pro) || 0)),
@@ -68,6 +69,7 @@ export function sanitizeImportedState(raw, defaultState, todayStr = getTodayStr(
     eatingMode: ['standard', 'lowappetite', 'recovery'].includes(raw.eatingMode) ? raw.eatingMode : 'standard',
     workoutEnv: raw.workoutEnv === 'home' ? 'home' : 'gym',
     workoutGoal: ['recomp', 'hypertrophy', 'strength', 'athletic', 'isometric'].includes(raw.workoutGoal) ? raw.workoutGoal : 'recomp',
+    activeWorkoutDay: Math.min(30, Math.max(0, Math.round(Number(raw.activeWorkoutDay) || 0))),
     profile: {
       name: String(srcProf.name || defaultState.profile.name).slice(0, 40),
       sex: validSex,
