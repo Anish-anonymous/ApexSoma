@@ -45,6 +45,20 @@ describe('Security & Privilege-Escalation Prevention', () => {
     ]);
   });
 
+  it('retains cloud meal IDs and workout selections in local state', () => {
+    const id = 'a58c3f91-9810-4dd1-9cb6-5db80cbf779e';
+    const clean = sanitizeImportedState({
+      workoutGoal: 'strength',
+      workoutEnv: 'home',
+      activeWorkoutDay: 2,
+      loggedMeals: [{ id, name: 'Lunch', kcal: 500, date: '2026-12-02' }]
+    }, BASE_DEFAULT, '2026-12-02');
+    expect(clean.workoutGoal).toBe('strength');
+    expect(clean.workoutEnv).toBe('home');
+    expect(clean.activeWorkoutDay).toBe(2);
+    expect(clean.loggedMeals[0].id).toBe(id);
+  });
+
   it('escapes HTML and XSS vectors cleanly', () => {
     expect(escapeHtml('<img src=x onerror=alert(1)>')).toBe('&lt;img src=x onerror=alert(1)&gt;');
   });
