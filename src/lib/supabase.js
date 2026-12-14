@@ -83,13 +83,13 @@ async function fetchAllRows(query) {
 export async function loadCloudState(userId) {
   if (!supabase) throw new Error('Supabase is not configured.');
 
-  const [profileResult, preferencesResult, meals, calendar] = await Promise.all([
+  const [profileResult, preferencesResult, meals, calendar, checkins] = await Promise.all([
     supabase.from('profiles')
       .select('username, display_name, sex, age, weight_kg, height_cm, target_weight_kg, body_type, diet, training_pref, unit_system, language')
       .eq('id', userId)
       .maybeSingle(),
     supabase.from('user_preferences')
-      .select('workout_goal, workout_env, active_workout_day, day_type, eating_mode, notifications')
+      .select('workout_goal, workout_env, active_workout_day, day_type, eating_mode, notifications, daily_habits, habits_date, workout_progress')
       .eq('user_id', userId)
       .maybeSingle(),
     fetchAllRows(supabase.from('meal_logs')
@@ -100,6 +100,10 @@ export async function loadCloudState(userId) {
     fetchAllRows(supabase.from('calendar_logs')
       .select('log_date, status')
       .eq('user_id', userId)
+      .order('log_date', { ascending: true })),
+    fetchAllRows(supabase.from('body_checkins')
+      .select('log_date, weight_kg, waist_cm')
+      .eq('user_id', userId)
       .order('log_date', { ascending: true }))
   ]);
 
@@ -107,7 +111,8 @@ export async function loadCloudState(userId) {
     profile: assertCloudResult(profileResult),
     preferences: assertCloudResult(preferencesResult),
     meals,
-    calendar
+    calendar,
+    checkins
   };
 }
 
@@ -138,7 +143,16 @@ export async function saveCloudState(userId, username, state, today) {
     active_workout_day: state.activeWorkoutDay,
     day_type: state.dayType,
     eating_mode: state.eatingMode,
-    notifications: state.notifications
+    notifications: state.notifications,
+    daily_habits: state.dailyHabits,
+    habits_date: state.habitsDate || null,
+    workout_progress: {
+      exerciseLogs: state.exerciseLogs,
+      completedExercises: state.completedExercises,
+      swappedHomeSubs: state.swappedHomeSubs,
+      workoutDate: state.workoutDate,
+      soundEnabled: state.soundEnabled
+    }
   }, { onConflict: 'user_id' }));
 
   const mealRows = state.loggedMeals.map((meal) => ({
@@ -166,6 +180,17 @@ export async function saveCloudState(userId, username, state, today) {
     .filter((id) => !currentMealIds.has(id));
   for (let start = 0; start < removedMealIds.length; start += 100) {
     assertCloudResult(await supabase.from('meal_logs').delete().eq('user_id', userId).in('id', removedMealIds.slice(start, start + 100)));
+  }
+
+  const checkinRows = state.checkins.map((checkin) => ({
+    user_id: userId,
+    log_date: checkin.date,
+    weight_kg: checkin.weight,
+    waist_cm: checkin.waist || null
+  }));
+  for (let start = 0; start < checkinRows.length; start += 100) {
+    assertCloudResult(await supabase.from('body_checkins')
+      .upsert(checkinRows.slice(start, start + 100), { onConflict: 'user_id,log_date' }));
   }
 
   const todayStatus = state.calendarLogs[today];
@@ -200,6 +225,26 @@ export async function fetchActiveContests() {
     .order('created_at', { ascending: false });
   if (error) throw error;
   return data || [];
+}
+
+export async function fetchHallOfFame() {
+  if (!supabase) return [];
+  const { data, error } = await supabase.from('hall_of_fame')
+    .select('id, display_name, username, category, credit, created_at')
+    .order('created_at', { ascending: false })
+    .limit(100);
+  if (error) throw error;
+  return data || [];
+}
+
+export async function addHallOfFameEntry(entry) {
+  if (!supabase) throw new Error('Supabase is not configured.');
+  const { data, error } = await supabase.from('hall_of_fame')
+    .insert(entry)
+    .select('id, display_name, username, category, credit, created_at')
+    .single();
+  if (error) throw error;
+  return data;
 }
 
 export async function fetchAnnouncement() {

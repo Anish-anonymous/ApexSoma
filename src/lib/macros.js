@@ -41,8 +41,6 @@ export function calcTargets(profile, dayType = 'training', eatingMode = 'standar
 
   let kcal = Math.round(tdee + delta);
   if (dayType === 'rest') kcal -= (bodyType === 'ectomorph' ? 100 : 150);
-  if (eatingMode === 'lowappetite') kcal -= 250;
-  if (eatingMode === 'recovery') kcal -= 150;
 
   const minFloor = profile.sex === 'female' ? 1200 : 1500;
   kcal = Math.max(minFloor, kcal);
