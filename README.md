@@ -1,0 +1,43 @@
+# ApexSoma — Production Web & PWA Starter (Vite + Tailwind + Supabase)
+
+Modular production starter for **ApexSoma**:
+- **Real Server-Enforced Auth & Admin:** Supabase Auth (Google OAuth 2.0 + Email OTP) + PostgreSQL RLS (`is_admin()`). Zero hardcoded admin emails in frontend code.
+- **Hardened Import & XSS Protection:** Strict field whitelist in `src/lib/security.js`, `escapeHtml()` on all dynamic UI and `<option>` strings, and client-side EXIF/GPS stripping on meal photos.
+- **True "Never Miss Twice" Streak Engine:** Computed directly from `calendarLogs` (`src/lib/streak.js`), allowing 1 missed day and resetting on 2 consecutive missed days, backed by a PostgreSQL trigger blocking past/future backdating.
+- **Real AI Integrations (No Fake Heuristics):** `@mediapipe/tasks-vision` `PoseLandmarker` for joint-angle rep tracking (`src/lib/pose.js`), plus a JWT-authenticated, rate-limited Supabase Edge Function (`supabase/functions/scan-meal/index.ts`) for Gemini Vision meal estimation.
+- **Real PWA & Smart Notifications:** Compiled Tailwind CSS via Vite, base-path-aware web manifest and offline Service Worker, stripped optimized PNG icons (`192x192`, `512x512`), and Web Notifications respecting Office/Sleep Quiet Hours.
+- **Full Accessibility, Sex-Aware BMR, Imperial Inputs & Key-Based i18n:** Male/Female Mifflin-St Jeor (`+5` / `-161`), aligned `16+` age floor, true `lbs`/`in` input conversion, 6-language key-based i18n (with Arabic RTL), and ARIA dialog attributes.
+
+## Current Launch Scope
+- Sign-in verifies a Supabase account and server-managed role. App profiles are created automatically when the schema below is installed.
+- Workout selections, nutrition logs, and calendar entries are currently stored in browser local storage; they do **not** sync to Supabase or across devices. Nutrition totals are scoped to the current local date.
+- The Admin screen is a role-gated placeholder. Contest flows and server-backed streak syncing are not implemented in this starter.
+- Photo scanning requires a deployed Edge Function, `GEMINI_API_KEY`, an authenticated user, and a configured Supabase project. Without these, users can still log dishes manually.
+
+## Quick Start
+```bash
+npm install
+cp .env.example .env
+# Fill in VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in .env
+npm run dev
+npm test
+npm run build
+```
+
+## GitHub Pages Deployment
+1. Push the `main` branch to a GitHub repository and set **Settings → Pages → Build and deployment → Source** to **GitHub Actions**.
+2. In **Settings → Secrets and variables → Actions**, add the `VITE_SUPABASE_URL` repository variable and `VITE_SUPABASE_ANON_KEY` repository secret. The URL and anon/publishable key are used by the browser; never add a Supabase service-role key to GitHub Pages.
+3. Push to `main` or run **Actions → Build and deploy to GitHub Pages → Run workflow**. The workflow tests and builds the site with the repository subpath configured automatically.
+
+## Supabase Setup
+1. In Supabase, paste `supabase/schema.sql` into the SQL Editor and run it once. Enable **Google OAuth** and **Email OTP** under Authentication → Providers if those sign-in methods are required.
+2. Set the Supabase Auth **Site URL** to `https://OWNER.github.io/REPOSITORY/` and add that same URL to the redirect URL allowlist. Replace `OWNER` and `REPOSITORY` with the GitHub Pages address.
+3. **Promote Yourself to Admin (Server-Side Only):** After signing up once (the profile trigger creates the profile), run:
+   ```sql
+   update public.profiles set role = 'admin' where username = 'your_username';
+   ```
+4. **Deploy Meal Vision Edge Function (optional):**
+   ```bash
+   supabase secrets set GEMINI_API_KEY=your_gemini_api_key
+   supabase functions deploy scan-meal
+   ```

@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0B0F17" />
+  <title>ApexSoma — Adaptive Body-Type Recomp OS</title>
+  <link rel="manifest" href="%BASE_URL%manifest.json" />
+  <link rel="icon" type="image/png" href="%BASE_URL%icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="%BASE_URL%icons/icon-192.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+</head>
+<body class="min-h-screen">
+  <header class="sticky top-0 z-40 border-b border-borderc bg-obsidian/90 backdrop-blur-md">
+    <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-3">
+      <div class="flex items-center gap-2.5">
+        <img src="%BASE_URL%icons/logo-64.png" alt="ApexSoma" class="h-9 w-9 rounded-xl border border-borderc object-cover" />
+        <span class="text-base font-extrabold tracking-tight text-white">ApexSoma</span>
+      </div>
+      <nav class="order-3 flex w-full items-center gap-1 overflow-x-auto rounded-xl border border-borderc bg-surface p-1 lg:order-2 lg:w-auto" aria-label="Main navigation">
+        <button type="button" data-tab="dashboard" data-i18n="nav_dashboard" class="tab-btn shrink-0 active rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-300">Dashboard</button>
+        <button type="button" data-tab="nutrition" data-i18n="nav_nutrition" class="tab-btn shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-300">Nutrition</button>
+        <button type="button" data-tab="workouts" data-i18n="nav_workouts" class="tab-btn shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-300">Workouts</button>
+        <button type="button" data-tab="science" data-i18n="nav_progress" class="tab-btn shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-300">Progress</button>
+        <button type="button" id="nav-admin-btn" data-tab="admin" data-i18n="nav_admin" class="tab-btn hidden shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold text-amberc">Admin</button>
+      </nav>
+      <div class="order-2 flex items-center gap-2 lg:order-3">
+        <button type="button" id="btn-auth-open" class="rounded-xl border border-borderc bg-surface px-3 py-1.5 text-xs font-semibold text-white">
+          <span id="auth-status-label">Sign in</span>
+        </button>
+        <button type="button" id="btn-profile-open" data-i18n="btn_settings" class="rounded-xl border border-borderc bg-surface px-3 py-1.5 text-xs font-semibold text-white">Settings</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-6xl px-4 py-6 space-y-6 pb-20">
+    <!-- TAB 1: DASHBOARD -->
+    <section id="tab-dashboard" class="space-y-6">
+      <div class="glass-card rounded-2xl p-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+        <div>
+          <h1 class="text-2xl font-extrabold text-white" data-i18n="hero_greet">Built for Your Body Type, Athlete.</h1>
+          <p class="mt-1 text-xs text-slate-400">Guest mode works immediately. Sign in with Supabase for a verified account; workout and nutrition logs currently stay on this device.</p>
+        </div>
+        <div class="grid grid-cols-3 gap-3 text-center">
+          <div class="rounded-xl border border-borderc bg-obsidian p-3">
+            <div class="text-[10px] uppercase text-slate-400" data-i18n="stat_current">Current</div>
+            <div class="text-lg font-extrabold text-white" id="stat-current-weight">80.0 kg</div>
+            <div class="text-[10px] text-slate-400" id="stat-height-badge">175 cm</div>
+          </div>
+          <div class="rounded-xl border border-borderc bg-obsidian p-3">
+            <div class="text-[10px] uppercase text-slate-400" data-i18n="stat_target">Target</div>
+            <div class="text-lg font-extrabold text-mint" id="stat-target-weight">72.0 kg</div>
+          </div>
+          <div class="rounded-xl border border-borderc bg-obsidian p-3">
+            <div class="text-[10px] uppercase text-slate-400" data-i18n="stat_streak">Never Miss 2x</div>
+            <div class="text-lg font-extrabold text-ember" id="stat-streak">0d</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="glass-card rounded-2xl p-5 space-y-3">
+        <h2 class="text-base font-bold text-white" data-i18n="sec_eating">Today's Adaptive Eating Mode</h2>
+        <div class="grid grid-cols-2 gap-3 sm:grid-cols-4 text-xs">
+          <div class="rounded-xl border border-borderc bg-obsidian p-3"><div class="text-slate-400">Calories</div><div class="mt-1 font-bold text-white" id="dash-kcal">0 / 2000 kcal</div></div>
+          <div class="rounded-xl border border-borderc bg-obsidian p-3"><div class="text-slate-400">Protein</div><div class="mt-1 font-bold text-mint" id="dash-pro">0 / 132g</div></div>
+          <div class="rounded-xl border border-borderc bg-obsidian p-3"><div class="text-slate-400">Smart Carbs</div><div class="mt-1 font-bold text-skyc" id="dash-carb">0 / 180g</div></div>
+          <div class="rounded-xl border border-borderc bg-obsidian p-3"><div class="text-slate-400">Healthy Fats</div><div class="mt-1 font-bold text-amberc" id="dash-fat">0 / 60g</div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: NUTRITION -->
+    <section id="tab-nutrition" class="hidden space-y-5">
+      <div class="glass-card rounded-2xl p-5 space-y-3">
+        <h2 class="text-lg font-bold text-white">Global Food Database &amp; EXIF-Stripped Photo Scan</h2>
+        <div class="flex flex-wrap gap-2">
+          <select id="world-food-select" aria-label="Choose global dish" class="flex-1 rounded-xl border border-borderc bg-obsidian px-3 py-2 text-xs text-white"></select>
+          <button type="button" id="btn-log-world-food" class="rounded-xl bg-ember px-4 py-2 text-xs font-bold text-white">+ Log Dish</button>
+        </div>
+        <div class="flex flex-wrap items-center gap-3 pt-2">
+          <label class="cursor-pointer rounded-xl border border-dashed border-borderc bg-obsidian px-4 py-2 text-xs text-slate-300 hover:border-ember">
+            <input type="file" id="food-photo-input" accept="image/*" capture="environment" class="hidden" />
+            <span>Snap / Upload Meal Photo (EXIF-Stripped)</span>
+          </label>
+          <img id="food-photo-preview" alt="Meal preview" class="hidden h-12 w-12 rounded-xl object-cover border border-borderc" />
+          <span id="photo-scan-status" class="text-xs text-slate-400"></span>
+        </div>
+        <div id="logged-meals-list" class="flex flex-wrap gap-2 pt-2 text-xs"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: WORKOUTS -->
+    <section id="tab-workouts" class="hidden space-y-5">
+      <div class="glass-card rounded-2xl p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="text-sm font-bold text-white">MediaPipe Pose &amp; Isometric Hold Tracker</span>
+          <div class="flex gap-1 rounded-lg border border-borderc bg-obsidian p-0.5 text-xs" id="tracker-mode-switch">
+            <button type="button" data-tmode="off" class="rounded-md px-2.5 py-1 font-semibold text-slate-300">Off</button>
+            <button type="button" data-tmode="camera" class="rounded-md px-2.5 py-1 font-semibold text-skyc">Pose Camera</button>
+            <button type="button" data-tmode="iso" class="rounded-md px-2.5 py-1 font-semibold text-mint">Iso Hold</button>
+          </div>
+        </div>
+        <div id="tracker-panel" class="hidden space-y-2">
+          <div class="relative aspect-video overflow-hidden rounded-xl border border-borderc bg-obsidian">
+            <video id="tracker-video" class="hidden" playsinline muted></video>
+            <canvas id="tracker-canvas" width="320" height="180" class="h-full w-full object-cover"></canvas>
+            <div id="tracker-metric" class="absolute left-2.5 top-2.5 rounded-lg bg-obsidian/80 px-2.5 py-1 text-xs font-bold text-mint">Reps: 0</div>
+            <div id="tracker-status" class="absolute right-2.5 top-2.5 rounded-lg bg-obsidian/80 px-2.5 py-1 text-[11px] text-skyc">Ready</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="glass-card rounded-2xl p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-lg font-bold text-white" id="active-workout-title">Workout</h2>
+            <p class="text-xs text-slate-400" id="active-workout-focus"></p>
+          </div>
+          <div class="flex items-center gap-2">
+            <select id="workout-goal-select" aria-label="Training goal" class="rounded-xl border border-borderc bg-obsidian px-3 py-1.5 text-xs text-white">
+              <option value="recomp">Fat Loss &amp; Recomp</option>
+              <option value="hypertrophy">Hypertrophy</option>
+              <option value="strength">Strength</option>
+              <option value="athletic">Athletic &amp; Mobility</option>
+              <option value="isometric">Isometric Holds &amp; BP</option>
+            </select>
+            <button type="button" id="btn-env-toggle" class="rounded-xl border border-borderc bg-surface px-3 py-1.5 text-xs font-semibold text-skyc">Switch Gym / Home</button>
+          </div>
+        </div>
+        <div id="exercise-list" class="space-y-2.5"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: PROGRESS & SCIENCE -->
+    <section id="tab-science" class="hidden space-y-5">
+      <div class="glass-card rounded-2xl p-5 space-y-3">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-lg font-bold text-white" data-i18n="cal_title">Training &amp; Recovery Calendar</h2>
+            <p class="text-xs text-slate-400" data-i18n="cal_hint">Log today as Gym, Home, or Rest. Missing 2 consecutive days resets your streak.</p>
+          </div>
+          <span class="text-xs font-bold text-white" id="cal-month-label"></span>
+        </div>
+        <div id="calendar-grid" class="grid grid-cols-7 gap-1.5"></div>
+      </div>
+      <div id="science-cards-grid" class="grid grid-cols-1 gap-4 md:grid-cols-3"></div>
+    </section>
+
+    <!-- TAB 5: ADMIN (SERVER-VERIFIED ONLY) -->
+    <section id="tab-admin" class="hidden space-y-4">
+      <div class="glass-card rounded-2xl p-5 space-y-2 text-xs">
+        <h2 class="text-lg font-bold text-amberc">Server-Verified Admin Console</h2>
+        <p class="text-slate-300">Unlocked exclusively via Supabase PostgreSQL <code>profiles.role = 'admin'</code> and RLS <code>is_admin()</code>. Zero hardcoded emails in frontend code.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="border-t border-borderc py-5 text-center text-xs text-slate-400">
+    <span data-i18n="footer_disclaimer">For informational fitness guidance only; not medical advice. Minimum age 16+.</span>
+    &bull; Contact: <strong>privacy@apexsoma.app</strong>
+  </footer>
+
+  <!-- Profile Modal (Accessible Dialog) -->
+  <div id="modal-profile" role="dialog" aria-modal="true" aria-labelledby="prof-modal-title" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+    <div class="glass-card w-full max-w-md rounded-2xl p-6 space-y-4 text-xs">
+      <div class="flex items-center justify-between">
+        <h3 id="prof-modal-title" class="text-base font-extrabold text-white">Personalize ApexSoma</h3>
+        <button type="button" id="btn-profile-close" aria-label="Close settings" class="text-slate-400 hover:text-white">&times;</button>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <button type="button" id="btn-theme-toggle" class="rounded-xl border border-borderc bg-obsidian py-2 font-semibold text-white">Toggle Theme</button>
+        <button type="button" id="btn-test-notif" class="rounded-xl border border-borderc bg-obsidian py-2 font-semibold text-skyc">Test Smart Alert</button>
+      </div>
+      <form id="profile-form" class="space-y-2.5">
+        <div class="grid grid-cols-3 gap-2">
+          <div><label class="text-slate-400">Name</label><input id="prof-name" class="mt-0.5 w-full rounded-lg border border-borderc bg-obsidian px-2.5 py-1.5 text-white" /></div>
+          <div><label class="text-slate-400">Sex</label><select id="prof-sex" class="mt-0.5 w-full rounded-lg border border-borderc bg-obsidian px-2 py-1.5 text-white"><option value="male">Male</option><option value="female">Female</option></select></div>
+          <div><label class="text-slate-400">Age (16+)</label><input id="prof-age" type="number" min="16" max="100" class="mt-0.5 w-full rounded-lg border border-borderc bg-obsidian px-2.5 py-1.5 text-white" /></div>
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <div><label id="lbl-weight" class="text-slate-400">Weight (kg)</label><input id="prof-weight" type="number" step="0.1" class="mt-0.5 w-full rounded-lg border border-borderc bg-obsidian px-2.5 py-1.5 text-white" /></div>
+          <div><label id="lbl-height" class="text-slate-400">Height (cm)</label><input id="prof-height" type="number" step="0.5" class="mt-0.5 w-full rounded-lg border border-borderc bg-obsidian px-2.5 py-1.5 text-white" /></div>
+          <div><label id="lbl-target" class="text-slate-400">Target (kg)</label><input id="prof-target" type="number" step="0.1" class="mt-0.5 w-full rounded-lg border border-borderc bg-obsidian px-2.5 py-1.5 text-white" /></div>
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <div><label class="text-slate-400">Body Type</label><select id="prof-bodytype" class="mt-0.5 w-full rounded-lg border border-borderc bg-obsidian px-2 py-1.5 text-white"><option value="endomorph">Endomorph</option><option value="mesomorph">Mesomorph</option><option value="ectomorph">Ectomorph</option></select></div>
+          <div><label class="text-slate-400">Units</label><select id="prof-units" class="mt-0.5 w-full rounded-lg border border-borderc bg-obsidian px-2 py-1.5 text-white"><option value="metric">Metric</option><option value="imperial">Imperial</option></select></div>
+          <div><label class="text-slate-400">Language</label><select id="prof-lang" class="mt-0.5 w-full rounded-lg border border-borderc bg-obsidian px-2 py-1.5 text-white"><option value="en">English</option><option value="hi">हिन्दी</option><option value="es">Español</option><option value="fr">Français</option><option value="de">Deutsch</option><option value="ar">العربية</option></select></div>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
+          <div class="flex gap-2">
+            <button type="button" id="btn-install-pwa" class="hidden rounded-lg border border-mint/40 bg-mint/15 px-2.5 py-1.5 font-semibold text-mint">Install PWA</button>
+            <button type="button" id="btn-export-json" class="rounded-lg border border-skyc/40 px-2.5 py-1.5 font-semibold text-skyc">Export</button>
+            <label class="cursor-pointer rounded-lg border border-borderc px-2.5 py-1.5 font-semibold text-slate-300"><input type="file" id="input-import-json" accept=".json" class="hidden" />Import</label>
+          </div>
+          <button type="submit" class="rounded-xl bg-ember px-4 py-2 font-bold text-white">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Cloud Auth Modal (Supabase OAuth + Real Email OTP) -->
+  <div id="modal-auth" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+    <div class="glass-card w-full max-w-sm rounded-2xl p-6 space-y-4 text-xs">
+      <div class="flex items-center justify-between">
+        <h3 id="auth-modal-title" class="text-base font-extrabold text-white">Supabase Account</h3>
+        <button type="button" id="btn-auth-close" aria-label="Close sign in" class="text-slate-400 hover:text-white">&times;</button>
+      </div>
+      <button type="button" id="btn-google-oauth" class="w-full rounded-xl bg-white py-2.5 font-bold text-slate-900">Continue with Google (OAuth 2.0)</button>
+      <form id="otp-form" class="space-y-2">
+        <input id="otp-email" type="email" placeholder="Email for real 6-digit OTP" class="w-full rounded-xl border border-borderc bg-obsidian px-3 py-2 text-white" required />
+        <input id="otp-code" type="text" maxlength="6" placeholder="Enter 6-digit OTP" class="hidden w-full rounded-xl border border-skyc bg-obsidian px-3 py-2 text-center font-mono text-white" />
+        <button type="submit" class="w-full rounded-xl bg-ember py-2 font-bold text-white">Send / Verify Email OTP</button>
+      </form>
+      <button type="button" id="btn-signout" class="w-full rounded-xl border border-rosec/40 py-2 font-semibold text-rosec">Sign Out</button>
+    </div>
+  </div>
+
+  <div id="toast" role="status" aria-live="polite" class="fixed bottom-5 right-5 z-50 hidden items-center rounded-xl border border-mint/40 bg-surface px-4 py-2.5 text-xs font-semibold text-white shadow-xl">
+    <span id="toast-msg"></span>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
