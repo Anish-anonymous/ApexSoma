@@ -27,6 +27,7 @@
         <button type="button" id="nav-admin-btn" data-tab="admin" data-i18n="nav_admin" class="tab-btn hidden shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold text-amberc">Admin</button>
       </nav>
       <div class="order-2 flex items-center gap-2 lg:order-3">
+        <button type="button" id="btn-sos-open" class="rounded-xl border border-rosec/40 bg-rosec/10 px-3 py-1.5 text-xs font-semibold text-rose-300">SOS</button>
         <button type="button" id="btn-auth-open" class="rounded-xl border border-borderc bg-surface px-3 py-1.5 text-xs font-semibold text-white">
           <span id="auth-status-label">Sign in</span>
         </button>
@@ -71,6 +72,33 @@
           <div class="rounded-xl border border-borderc bg-obsidian p-3"><div class="text-slate-400">Healthy Fats</div><div class="mt-1 font-bold text-amberc" id="dash-fat">0 / 60g</div></div>
         </div>
       </div>
+      <div class="grid gap-4 lg:grid-cols-2">
+        <section class="glass-card rounded-2xl p-5 space-y-3" aria-labelledby="habits-title">
+          <div class="flex items-center justify-between">
+            <h2 id="habits-title" class="text-base font-bold text-white">Daily anchors</h2>
+            <span id="habit-score" class="text-xs font-semibold text-mint">0 / 4</span>
+          </div>
+          <p class="text-xs text-slate-400">Small, flexible actions. Skip or change any that do not suit you.</p>
+          <div id="daily-habits-grid" class="grid grid-cols-2 gap-2">
+            <button type="button" data-habit="water" aria-pressed="false" class="rounded-xl border border-borderc bg-obsidian/60 p-3 text-left text-xs text-slate-300"><span class="habit-state mr-1" aria-hidden="true">○</span>Hydration check</button>
+            <button type="button" data-habit="steps" aria-pressed="false" class="rounded-xl border border-borderc bg-obsidian/60 p-3 text-left text-xs text-slate-300"><span class="habit-state mr-1" aria-hidden="true">○</span>Movement break</button>
+            <button type="button" data-habit="proteinFirst" aria-pressed="false" class="rounded-xl border border-borderc bg-obsidian/60 p-3 text-left text-xs text-slate-300"><span class="habit-state mr-1" aria-hidden="true">○</span>Include protein with a meal</button>
+            <button type="button" data-habit="sleep" aria-pressed="false" class="rounded-xl border border-borderc bg-obsidian/60 p-3 text-left text-xs text-slate-300"><span class="habit-state mr-1" aria-hidden="true">○</span>Make time for recovery</button>
+          </div>
+        </section>
+        <section class="glass-card rounded-2xl p-5 space-y-3" aria-labelledby="adaptive-mode-title">
+          <h2 id="adaptive-mode-title" class="text-base font-bold text-white">Adaptive day</h2>
+          <div id="day-type-toggle" class="flex gap-2">
+            <button type="button" data-daytype="training" class="rounded-lg border border-borderc px-3 py-2 text-xs font-semibold text-slate-300">Training day</button>
+            <button type="button" data-daytype="rest" class="rounded-lg border border-borderc px-3 py-2 text-xs font-semibold text-slate-300">Rest day</button>
+          </div>
+          <div id="eating-mode-cards" class="grid gap-2 sm:grid-cols-3">
+            <button type="button" data-mode="standard" class="rounded-xl border border-borderc p-3 text-left text-xs text-white"><strong>Usual routine</strong><span class="mt-1 block text-slate-400">Use your regular plan.</span></button>
+            <button type="button" data-mode="lowappetite" class="rounded-xl border border-borderc p-3 text-left text-xs text-white"><strong>Low appetite</strong><span class="mt-1 block text-slate-400">Choose a manageable meal or snack.</span></button>
+            <button type="button" data-mode="recovery" class="rounded-xl border border-borderc p-3 text-left text-xs text-white"><strong>Reset gently</strong><span class="mt-1 block text-slate-400">Return to regular meals without compensating.</span></button>
+          </div>
+        </section>
+      </div>
     </section>
 
     <!-- TAB 2: NUTRITION -->
@@ -89,7 +117,24 @@
           <img id="food-photo-preview" alt="Meal preview" class="hidden h-12 w-12 rounded-xl object-cover border border-borderc" />
           <span id="photo-scan-status" class="text-xs text-slate-400"></span>
         </div>
-        <div id="logged-meals-list" class="flex flex-wrap gap-2 pt-2 text-xs"></div>
+        <div class="flex items-center justify-between gap-2 pt-2">
+          <h3 class="text-sm font-bold text-white">Today's food log</h3>
+          <button type="button" id="btn-clear-meals" class="text-xs font-semibold text-rosec">Clear today</button>
+        </div>
+        <div id="logged-meals-list" class="flex flex-wrap gap-2 text-xs"></div>
+        <div class="border-t border-borderc pt-2">
+          <h3 class="text-xs font-semibold text-slate-400">Previous 7 days</h3>
+          <p id="meal-history-strip" class="mt-1 text-xs text-slate-300">No meals logged in the previous 7 days.</p>
+        </div>
+        <form id="custom-meal-form" class="grid gap-2 border-t border-borderc pt-3 sm:grid-cols-6">
+          <h3 class="text-sm font-bold text-white sm:col-span-6">Quick custom meal</h3>
+          <input name="name" maxlength="80" required placeholder="Food name" aria-label="Food name" class="rounded-xl border border-borderc bg-obsidian px-3 py-2 text-xs text-white sm:col-span-2" />
+          <input name="kcal" type="number" min="0" max="6000" required placeholder="Calories" aria-label="Calories" class="rounded-xl border border-borderc bg-obsidian px-3 py-2 text-xs text-white" />
+          <input name="pro" type="number" min="0" max="400" placeholder="Protein (g)" aria-label="Protein grams" class="rounded-xl border border-borderc bg-obsidian px-3 py-2 text-xs text-white" />
+          <input name="carb" type="number" min="0" max="600" placeholder="Carbs (g)" aria-label="Carbohydrate grams" class="rounded-xl border border-borderc bg-obsidian px-3 py-2 text-xs text-white" />
+          <input name="fat" type="number" min="0" max="300" placeholder="Fat (g)" aria-label="Fat grams" class="rounded-xl border border-borderc bg-obsidian px-3 py-2 text-xs text-white" />
+          <button type="submit" class="rounded-xl bg-mint px-3 py-2 text-xs font-bold text-obsidian sm:col-span-6">Add to today's log</button>
+        </form>
       </div>
     </section>
 
@@ -114,6 +159,7 @@
         </div>
       </div>
 
+      <div id="workout-day-selector" class="flex flex-wrap gap-2" aria-label="Workout day"></div>
       <div class="glass-card rounded-2xl p-5 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -126,12 +172,29 @@
               <option value="hypertrophy">Hypertrophy</option>
               <option value="strength">Strength</option>
               <option value="athletic">Athletic &amp; Mobility</option>
-              <option value="isometric">Isometric Holds &amp; BP</option>
+              <option value="isometric">Isometric Holds &amp; Core Stability</option>
             </select>
             <button type="button" id="btn-env-toggle" class="rounded-xl border border-borderc bg-surface px-3 py-1.5 text-xs font-semibold text-skyc">Switch Gym / Home</button>
           </div>
         </div>
         <div id="exercise-list" class="space-y-2.5"></div>
+        <div class="flex flex-wrap items-center justify-between gap-2 border-t border-borderc pt-3">
+          <span id="workout-completion-text" class="text-xs text-slate-400">0 exercises completed</span>
+          <button type="button" id="btn-finish-workout" class="rounded-xl bg-mint px-4 py-2 text-xs font-bold text-obsidian">Complete &amp; log today's workout</button>
+        </div>
+      </div>
+      <div id="rest-timer" class="glass-card flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4">
+        <div>
+          <h3 class="text-sm font-bold text-white">Rest timer</h3>
+          <p id="timer-display" role="timer" aria-live="polite" class="mt-1 text-2xl font-extrabold tabular-nums text-mint">01:00</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" data-sec="45" class="rounded-lg border border-borderc px-3 py-2 text-xs text-slate-300">45 sec</button>
+          <button type="button" data-sec="60" class="rounded-lg border border-borderc px-3 py-2 text-xs text-slate-300">60 sec</button>
+          <button type="button" data-sec="90" class="rounded-lg border border-borderc px-3 py-2 text-xs text-slate-300">90 sec</button>
+          <button type="button" id="btn-timer-toggle" class="rounded-lg bg-ember px-3 py-2 text-xs font-bold text-white">Start</button>
+          <button type="button" id="btn-timer-reset" class="rounded-lg border border-borderc px-3 py-2 text-xs text-slate-300">Reset</button>
+        </div>
       </div>
     </section>
 
@@ -147,7 +210,39 @@
         </div>
         <div id="calendar-grid" class="grid grid-cols-7 gap-1.5"></div>
       </div>
+      <div class="grid gap-4 lg:grid-cols-2">
+        <section class="glass-card rounded-2xl p-5 space-y-3" aria-labelledby="checkin-title">
+          <div>
+            <h2 id="checkin-title" class="text-lg font-bold text-white">Weekly body check-in</h2>
+            <p class="text-xs text-slate-400">Optional progress notes; measurements can fluctuate day to day.</p>
+          </div>
+          <form id="checkin-form" class="grid grid-cols-2 gap-3">
+            <label id="checkin-weight-label" for="checkin-weight" class="text-xs text-slate-300">Weight (kg)</label>
+            <label id="checkin-waist-label" for="checkin-waist" class="text-xs text-slate-300">Waist (cm)</label>
+            <input id="checkin-weight" type="number" min="30" max="300" step="0.1" required class="rounded-xl border border-borderc bg-obsidian px-3 py-2 text-sm text-white" />
+            <input id="checkin-waist" type="number" min="18" max="200" step="0.1" class="rounded-xl border border-borderc bg-obsidian px-3 py-2 text-sm text-white" />
+            <button type="submit" class="col-span-2 rounded-xl bg-ember px-4 py-2.5 text-xs font-bold text-white">Save today's check-in</button>
+          </form>
+          <div id="checkin-history" class="max-h-48 space-y-1.5 overflow-y-auto text-xs text-slate-300"></div>
+        </section>
+        <section class="glass-card rounded-2xl p-5 space-y-3" aria-labelledby="progress-chart-title">
+          <div>
+            <h2 id="progress-chart-title" class="text-lg font-bold text-white">12-week progress view</h2>
+            <p class="text-xs text-slate-400">The dashed path is an illustration toward your selected target, not a prediction or medical guidance.</p>
+          </div>
+          <div class="relative h-64"><canvas id="progress-chart" aria-label="Logged body weight and illustrative path to target"></canvas></div>
+        </section>
+      </div>
       <div id="science-cards-grid" class="grid grid-cols-1 gap-4 md:grid-cols-3"></div>
+      <div class="glass-card rounded-2xl p-5 space-y-3">
+        <div>
+          <h2 class="text-lg font-bold text-white">Community Hall of Fame</h2>
+          <p class="text-xs text-slate-400">Recognitions are published by an authorized administrator.</p>
+        </div>
+        <div id="hall-of-fame-list" class="grid gap-3 md:grid-cols-2">
+          <p class="text-xs text-slate-400">Loading recognitions...</p>
+        </div>
+      </div>
       <div class="glass-card rounded-2xl p-5 space-y-3">
         <div>
           <h2 class="text-lg font-bold text-white">ApexSoma Challenges</h2>
@@ -184,6 +279,16 @@
         <div id="admin-contest-entries" class="space-y-2 text-xs text-slate-300">Loading...</div>
       </div>
       <div class="glass-card rounded-2xl p-5 space-y-3">
+        <h3 class="font-bold text-white">Add a community recognition</h3>
+        <form id="admin-hof-form" class="grid gap-3 md:grid-cols-2">
+          <input name="display_name" maxlength="80" required placeholder="Display name" aria-label="Recognition display name" class="rounded-xl border border-borderc bg-obsidian px-3 py-2 text-xs text-white" />
+          <input name="username" minlength="3" maxlength="20" pattern="@?[A-Za-z0-9_]{3,20}" required placeholder="@username" aria-label="Public username" class="rounded-xl border border-borderc bg-obsidian px-3 py-2 text-xs text-white" />
+          <input name="category" maxlength="50" required placeholder="Recognition category" aria-label="Recognition category" class="rounded-xl border border-borderc bg-obsidian px-3 py-2 text-xs text-white" />
+          <input name="credit" maxlength="200" required placeholder="Contribution or achievement" aria-label="Contribution or achievement" class="rounded-xl border border-borderc bg-obsidian px-3 py-2 text-xs text-white" />
+          <button type="submit" class="rounded-xl bg-amberc px-4 py-2 text-xs font-bold text-obsidian md:col-span-2">Publish recognition</button>
+        </form>
+      </div>
+      <div class="glass-card rounded-2xl p-5 space-y-3">
         <h3 class="font-bold text-white">Announcement</h3>
         <form id="admin-announcement-form" class="space-y-3">
           <label class="flex items-center gap-2 text-xs text-slate-300"><input name="enabled" type="checkbox" /> Show announcement</label>
@@ -198,6 +303,18 @@
     <span data-i18n="footer_disclaimer">For informational fitness guidance only; not medical advice. Minimum age 16+.</span>
     &bull; Contact: <strong>privacy@apexsoma.app</strong>
   </footer>
+
+  <div id="modal-sos" role="dialog" aria-modal="true" aria-labelledby="sos-title" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+    <section class="glass-card w-full max-w-lg rounded-2xl p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 id="sos-title" class="text-lg font-extrabold text-white">A gentle reset</h2>
+        <button type="button" id="btn-sos-close" aria-label="Close support" class="text-slate-400 hover:text-white">&times;</button>
+      </div>
+      <p class="text-sm leading-relaxed text-slate-200">Pause for a moment. You do not need to punish yourself, skip meals, or over-exercise to make up for what you ate.</p>
+      <p class="text-sm leading-relaxed text-slate-300">When you are ready, return to your usual routine. If you feel unwell, unsafe, or distressed by eating patterns, consider contacting a qualified healthcare professional or local support service.</p>
+      <button type="button" id="btn-sos-done" class="w-full rounded-xl bg-ember px-4 py-2.5 text-xs font-bold text-white">Continue</button>
+    </section>
+  </div>
 
   <!-- Profile Modal (Accessible Dialog) -->
   <div id="modal-profile" role="dialog" aria-modal="true" aria-labelledby="prof-modal-title" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
@@ -222,6 +339,19 @@
             <input id="prof-username" type="text" autocomplete="username" minlength="3" maxlength="20" pattern="[A-Za-z0-9_]{3,20}" title="Use 3–20 letters, numbers, or underscores." class="mt-0.5 w-full rounded-lg border border-borderc bg-surface px-2.5 py-1.5 text-white disabled:cursor-not-allowed disabled:opacity-60" />
             <p id="account-details-help" class="mt-1 text-[10px] text-slate-400">Sign in to edit your account username. Display name and fitness settings are available below.</p>
           </div>
+        </section>
+        <section class="space-y-2 rounded-xl border border-borderc bg-obsidian/50 p-3" aria-labelledby="quiet-hours-title">
+          <h4 id="quiet-hours-title" class="font-bold text-white">Quiet hours &amp; reminders</h4>
+          <label class="flex items-center gap-2 text-slate-300"><input id="notif-enabled" type="checkbox" class="accent-skyc" /> Allow smart alerts</label>
+          <div class="grid grid-cols-2 gap-3">
+            <label class="text-slate-400">Office quiet hours<input id="notif-office-enabled" type="checkbox" class="ml-2 accent-skyc" /> Enable</label>
+            <label class="text-slate-400">Sleep quiet hours<input id="notif-sleep-enabled" type="checkbox" class="ml-2 accent-skyc" /> Enable</label>
+            <label class="text-slate-400">Office starts<input id="notif-office-start" type="time" class="mt-1 w-full rounded-lg border border-borderc bg-obsidian px-2 py-1.5 text-white" /></label>
+            <label class="text-slate-400">Office ends<input id="notif-office-end" type="time" class="mt-1 w-full rounded-lg border border-borderc bg-obsidian px-2 py-1.5 text-white" /></label>
+            <label class="text-slate-400">Sleep starts<input id="notif-sleep-start" type="time" class="mt-1 w-full rounded-lg border border-borderc bg-obsidian px-2 py-1.5 text-white" /></label>
+            <label class="text-slate-400">Sleep ends<input id="notif-sleep-end" type="time" class="mt-1 w-full rounded-lg border border-borderc bg-obsidian px-2 py-1.5 text-white" /></label>
+          </div>
+          <p class="text-[10px] text-slate-400">Alerts are optional. Browser permission is requested only when you test an alert.</p>
         </section>
         <div class="grid grid-cols-3 gap-2">
           <div><label class="text-slate-400">Name</label><input id="prof-name" class="mt-0.5 w-full rounded-lg border border-borderc bg-obsidian px-2.5 py-1.5 text-white" /></div>

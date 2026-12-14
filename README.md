@@ -7,11 +7,15 @@ Modular production starter for **ApexSoma**:
 - **Real AI Integrations (No Fake Heuristics):** `@mediapipe/tasks-vision` `PoseLandmarker` for joint-angle rep tracking (`src/lib/pose.js`), plus a JWT-authenticated, rate-limited Supabase Edge Function (`supabase/functions/scan-meal/index.ts`) for Gemini Vision meal estimation.
 - **Real PWA & Smart Notifications:** Compiled Tailwind CSS via Vite, base-path-aware web manifest and offline Service Worker, stripped optimized PNG icons (`192x192`, `512x512`), and Web Notifications respecting Office/Sleep Quiet Hours.
 - **Full Accessibility, Sex-Aware BMR, Imperial Inputs & Key-Based i18n:** Male/Female Mifflin-St Jeor (`+5` / `-161`), aligned `16+` age floor, true `lbs`/`in` input conversion, 6-language key-based i18n (with Arabic RTL), and ARIA dialog attributes.
+- **Complete Daily Training & Progress Tools:** Four-day gym/home plans for every training goal, exercise completion and load/reps notes, rest timer, date-reset daily anchors, weekly weight/waist check-ins, and an illustrative 12-week target chart.
+- **More Flexible Nutrition Logging:** Custom meals, one-tap clearing of today's entries, seven-day meal history, global food options, and EXIF-stripped photo estimates. Low-appetite/reset modes do not lower calorie targets.
+- **Supportive Eating SOS:** A brief non-clinical prompt discourages compensatory fasting/exercise and points users toward qualified support when needed.
 
 ## Current Launch Scope
-- Supabase sign-in verifies a server-managed profile and role. The Settings dialog displays the signed-in email and lets account holders update their unique username; display name, profile settings, workout selections, meals, and activity calendar records sync to the signed-in user's private account. Guest data remains on that device. On first sign-in, guest records merge into that account.
+- Supabase sign-in verifies a server-managed profile and role. The Settings dialog displays the signed-in email and lets account holders update their unique username; display name, profile settings, workout selections/progress, daily anchors, body check-ins, meals, and activity calendar records sync to the signed-in user's private account. Guest data remains on that device. On first sign-in, guest records merge into that account.
 - Calendar writes are server-restricted to the current day to prevent backdating. Previously synced records remain readable across devices; legacy local-only past entries remain on their original device.
 - The role-gated Admin console can publish/close challenges and manage the public announcement. Active challenges accept one private entry per account; entry details are visible only to the entrant and admins.
+- The public Hall of Fame is backed by Supabase; only server-verified admins can publish recognitions.
 - Photo scanning requires a deployed Edge Function, `GEMINI_API_KEY`, an authenticated user, and a configured Supabase project. Without these, users can still log dishes manually.
 
 ## Quick Start
@@ -30,7 +34,7 @@ npm run build
 3. Push to `main` or run **Actions → Build and deploy to GitHub Pages → Run workflow**. The workflow tests and builds the site with the repository subpath configured automatically.
 
 ## Supabase Setup
-1. In Supabase, paste `supabase/schema.sql` into the SQL Editor and run it once. For an existing installation, also run the sync and contest migration in `supabase/migrations/`. Enable **Google OAuth** and **Email OTP** under Authentication → Providers if those sign-in methods are required.
+1. In Supabase, paste `supabase/schema.sql` into the SQL Editor and run it once. For an existing installation, apply the migrations in `supabase/migrations/` in filename order. The progress/workout migration adds only private JSONB preference fields. Enable **Google OAuth** and **Email OTP** under Authentication → Providers if those sign-in methods are required.
 2. Set the Supabase Auth **Site URL** to `https://OWNER.github.io/REPOSITORY/` and add that URL to the redirect URL allowlist. Keep a localhost redirect pattern such as `http://localhost:5173/**` for local development.
 3. **Promote Yourself to Admin (Server-Side Only):** After signing up once (the profile trigger creates the profile), run:
    ```sql
