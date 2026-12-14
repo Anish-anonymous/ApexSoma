@@ -35,13 +35,15 @@
     </div>
   </header>
 
+  <div id="announcement-banner" role="status" class="hidden mx-auto mt-4 max-w-6xl rounded-xl border border-skyc/40 bg-skyc/10 px-4 py-3 text-sm text-white"></div>
+
   <main class="mx-auto max-w-6xl px-4 py-6 space-y-6 pb-20">
     <!-- TAB 1: DASHBOARD -->
     <section id="tab-dashboard" class="space-y-6">
       <div class="glass-card rounded-2xl p-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <h1 class="text-2xl font-extrabold text-white" data-i18n="hero_greet">Built for Your Body Type, Athlete.</h1>
-          <p class="mt-1 text-xs text-slate-400">Guest mode works immediately. Sign in with Supabase for a verified account; workout and nutrition logs currently stay on this device.</p>
+          <p class="mt-1 text-xs text-slate-400">Guest data stays on this device. Sign in to sync your profile, workout selections, meals, and activity calendar through your private Supabase account.</p>
         </div>
         <div class="grid grid-cols-3 gap-3 text-center">
           <div class="rounded-xl border border-borderc bg-obsidian p-3">
@@ -146,6 +148,15 @@
         <div id="calendar-grid" class="grid grid-cols-7 gap-1.5"></div>
       </div>
       <div id="science-cards-grid" class="grid grid-cols-1 gap-4 md:grid-cols-3"></div>
+      <div class="glass-card rounded-2xl p-5 space-y-3">
+        <div>
+          <h2 class="text-lg font-bold text-white">ApexSoma Challenges</h2>
+          <p class="text-xs text-slate-400">Join an active challenge with your verified account. Your entry is visible to you and authorized administrators.</p>
+        </div>
+        <div id="contests-list" class="space-y-3">
+          <p class="text-xs text-slate-400">Loading challenges...</p>
+        </div>
+      </div>
     </section>
 
     <!-- TAB 5: ADMIN (SERVER-VERIFIED ONLY) -->
@@ -153,6 +164,32 @@
       <div class="glass-card rounded-2xl p-5 space-y-2 text-xs">
         <h2 class="text-lg font-bold text-amberc">Server-Verified Admin Console</h2>
         <p class="text-slate-300">Unlocked exclusively via Supabase PostgreSQL <code>profiles.role = 'admin'</code> and RLS <code>is_admin()</code>. Zero hardcoded emails in frontend code.</p>
+      </div>
+      <div class="glass-card rounded-2xl p-5 space-y-4">
+        <h3 class="font-bold text-white">Create a challenge</h3>
+        <form id="admin-contest-form" class="grid gap-3 md:grid-cols-2">
+          <input name="title" maxlength="80" required placeholder="Challenge title" aria-label="Challenge title" class="rounded-xl border border-borderc bg-obsidian px-3 py-2 text-xs text-white" />
+          <input name="reward" maxlength="100" required placeholder="Reward or recognition" aria-label="Reward or recognition" class="rounded-xl border border-borderc bg-obsidian px-3 py-2 text-xs text-white" />
+          <textarea name="description" maxlength="500" required placeholder="Challenge details" aria-label="Challenge details" class="min-h-20 rounded-xl border border-borderc bg-obsidian px-3 py-2 text-xs text-white md:col-span-2"></textarea>
+          <label class="flex items-center gap-2 text-xs text-slate-300"><input name="active" type="checkbox" checked /> Open for entries</label>
+          <button type="submit" class="rounded-xl bg-ember px-4 py-2 text-xs font-bold text-white">Publish challenge</button>
+        </form>
+        <div>
+          <h3 class="mb-2 font-bold text-white">Manage challenges</h3>
+          <div id="admin-contests-list" class="space-y-2 text-xs text-slate-300">Loading...</div>
+        </div>
+      </div>
+      <div class="glass-card rounded-2xl p-5 space-y-3">
+        <h3 class="font-bold text-white">Challenge entries</h3>
+        <div id="admin-contest-entries" class="space-y-2 text-xs text-slate-300">Loading...</div>
+      </div>
+      <div class="glass-card rounded-2xl p-5 space-y-3">
+        <h3 class="font-bold text-white">Announcement</h3>
+        <form id="admin-announcement-form" class="space-y-3">
+          <label class="flex items-center gap-2 text-xs text-slate-300"><input name="enabled" type="checkbox" /> Show announcement</label>
+          <textarea name="text" maxlength="500" placeholder="Announcement shown in the app" aria-label="Announcement text" class="min-h-20 w-full rounded-xl border border-borderc bg-obsidian px-3 py-2 text-xs text-white"></textarea>
+          <button type="submit" class="rounded-xl border border-borderc bg-surface px-4 py-2 text-xs font-bold text-white">Save announcement</button>
+        </form>
       </div>
     </section>
   </main>
