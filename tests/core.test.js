@@ -52,6 +52,16 @@ describe('Security & Privilege-Escalation Prevention', () => {
     ]);
   });
 
+  it('starts missed-day history at the first saved activity, not the start of the month', () => {
+    const clean = sanitizeImportedState({
+      calendarLogs: { '2026-11-26': 'gym' },
+      loggedMeals: [{ name: 'Lunch', kcal: 500, date: '2026-11-24' }],
+      firstActivityDate: '2099-01-01'
+    }, BASE_DEFAULT, '2026-12-02');
+
+    expect(clean.firstActivityDate).toBe('2026-11-24');
+  });
+
   it('retains cloud meal IDs and workout selections in local state', () => {
     const id = 'a58c3f91-9810-4dd1-9cb6-5db80cbf779e';
     const clean = sanitizeImportedState({
