@@ -172,7 +172,8 @@ create table if not exists public.app_config (
 
 insert into public.app_config (key, value) values
   ('feature_flags', '{"aiCamera":true,"photoMeals":true,"maintenance":false}'::jsonb),
-  ('announcement', '{"enabled":false,"text":""}'::jsonb)
+  ('announcement', '{"enabled":false,"text":""}'::jsonb),
+  ('admin_management_schema', '{"version":1}'::jsonb)
 on conflict (key) do nothing;
 
 -- 6. Global Food Catalog (Public read, Admin write)
@@ -185,7 +186,9 @@ create table if not exists public.global_foods (
   carbs_g int not null check (carbs_g between 0 and 600),
   fat_g int not null check (fat_g between 0 and 300),
   credited_username text,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  updated_by uuid references auth.users(id) on delete set null
 );
 
 -- 7. Contests, Entries & Founding Hall of Fame
@@ -195,7 +198,12 @@ create table if not exists public.contests (
   reward text not null,
   description text not null,
   active boolean not null default true,
-  created_at timestamptz not null default now()
+  starts_at timestamptz,
+  ends_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  updated_by uuid references auth.users(id) on delete set null,
+  check (starts_at is null or ends_at is null or starts_at < ends_at)
 );
 
 create table if not exists public.contest_entries (
@@ -204,9 +212,15 @@ create table if not exists public.contest_entries (
   user_id uuid not null references auth.users(id) on delete cascade,
   username text not null,
   detail text not null,
+  status text not null default 'pending' check (status in ('pending', 'verified', 'winner', 'flagged')),
   created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  updated_by uuid references auth.users(id) on delete set null,
   unique (contest_id, user_id)
 );
+
+create index if not exists contest_entries_filter_idx
+  on public.contest_entries (contest_id, status, created_at desc);
 
 create or replace function public.validate_contest_entry()
 returns trigger
@@ -221,7 +235,10 @@ begin
 
   if not exists (
     select 1 from public.contests
-    where id = new.contest_id and active = true
+    where id = new.contest_id
+      and active = true
+      and (starts_at is null or starts_at <= now())
+      and (ends_at is null or ends_at > now())
   ) then
     raise exception 'This contest is not accepting entries.';
   end if;
@@ -233,6 +250,7 @@ begin
     raise exception 'A verified profile is required to enter a contest.';
   end if;
 
+  new.status := 'pending';
   return new;
 end;
 $$;
@@ -248,7 +266,24 @@ create table if not exists public.hall_of_fame (
   username text not null,
   category text not null,
   credit text not null,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  updated_by uuid references auth.users(id) on delete set null
+);
+
+create table if not exists public.workout_templates (
+  id uuid primary key default gen_random_uuid(),
+  goal text not null check (goal in ('recomp', 'hypertrophy', 'strength', 'athletic', 'isometric')),
+  day_index int not null check (day_index between 0 and 3),
+  title text not null check (length(title) between 1 and 100),
+  focus text not null default '',
+  gym_exercises jsonb not null default '[]'::jsonb check (jsonb_typeof(gym_exercises) = 'array'),
+  home_exercises jsonb not null default '[]'::jsonb check (jsonb_typeof(home_exercises) = 'array'),
+  active boolean not null default true,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  updated_by uuid references auth.users(id) on delete set null,
+  unique (goal, day_index)
 );
 
 -- 8. Enable Row-Level Security (RLS) Everywhere
@@ -262,6 +297,7 @@ alter table public.global_foods enable row level security;
 alter table public.contests enable row level security;
 alter table public.contest_entries enable row level security;
 alter table public.hall_of_fame enable row level security;
+alter table public.workout_templates enable row level security;
 
 -- Profiles policies
 create policy "Users view own profile" on public.profiles for select using (auth.uid() = id or public.is_admin());
@@ -288,9 +324,46 @@ create policy "Admin write contests" on public.contests for all using (public.is
 
 create policy "Users insert own contest entry" on public.contest_entries for insert with check (auth.uid() = user_id);
 create policy "Users view own entries or admin" on public.contest_entries for select using (auth.uid() = user_id or public.is_admin());
+create policy "Admin manage contest entries" on public.contest_entries for all using (public.is_admin()) with check (public.is_admin());
 
 create policy "Public read hall of fame" on public.hall_of_fame for select using (true);
 create policy "Admin write hall of fame" on public.hall_of_fame for all using (public.is_admin()) with check (public.is_admin());
+
+create policy "Public read workout templates" on public.workout_templates for select using (active = true or public.is_admin());
+create policy "Admin manage workout templates" on public.workout_templates for all using (public.is_admin()) with check (public.is_admin());
+
+create or replace function public.set_admin_audit_metadata()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  new.updated_at := now();
+  new.updated_by := auth.uid();
+  return new;
+end;
+$$;
+
+create trigger trg_contests_audit_metadata
+before insert or update on public.contests
+for each row execute function public.set_admin_audit_metadata();
+
+create trigger trg_contest_entries_audit_metadata
+before insert or update on public.contest_entries
+for each row execute function public.set_admin_audit_metadata();
+
+create trigger trg_hall_of_fame_audit_metadata
+before insert or update on public.hall_of_fame
+for each row execute function public.set_admin_audit_metadata();
+
+create trigger trg_global_foods_audit_metadata
+before insert or update on public.global_foods
+for each row execute function public.set_admin_audit_metadata();
+
+create trigger trg_workout_templates_audit_metadata
+before insert or update on public.workout_templates
+for each row execute function public.set_admin_audit_metadata();
 
 -- NOTE: Promote your own account to admin ONCE via Supabase SQL Editor (never in frontend code):
 -- update public.profiles set role = 'admin' where username = 'apex_founder';

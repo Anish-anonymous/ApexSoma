@@ -14,8 +14,8 @@ Modular production starter for **ApexSoma**:
 ## Current Launch Scope
 - Supabase sign-in verifies a server-managed profile and role. The Settings dialog displays the signed-in email and lets account holders update their unique username; display name, profile settings, workout selections/progress, daily anchors, body check-ins, meals, and activity calendar records sync to the signed-in user's private account. Guest data remains on that device. On first sign-in, guest records merge into that account.
 - Calendar writes are server-restricted to the current day to prevent backdating. Previously synced records remain readable across devices; legacy local-only past entries remain on their original device.
-- The role-gated Admin console can publish/close challenges and manage the public announcement. Active challenges accept one private entry per account; entry details are visible only to the entrant and admins.
-- The public Hall of Fame is backed by Supabase; only server-verified admins can publish recognitions.
+- The role-gated Admin Console supports challenge and recognition CRUD, scheduled challenges, entry search/status/pagination/CSV export, broadcast preview, operational KPIs, and an optional guest preview. Challenge entries remain private to their entrant and admins.
+- Admins can manage the public food catalog and Supabase-backed workout templates with validated JSON bulk import; bundled catalogs remain as a fallback until templates are imported.
 - Photo scanning requires a deployed Edge Function, `GEMINI_API_KEY`, an authenticated user, and a configured Supabase project. Without these, users can still log dishes manually.
 
 ## Quick Start
@@ -34,7 +34,7 @@ npm run build
 3. Push to `main` or run **Actions → Build and deploy to GitHub Pages → Run workflow**. The workflow tests and builds the site with the repository subpath configured automatically.
 
 ## Supabase Setup
-1. In Supabase, paste `supabase/schema.sql` into the SQL Editor and run it once. For an existing installation, apply the migrations in `supabase/migrations/` in filename order. The progress/workout migration adds only private JSONB preference fields. Enable **Google OAuth** and **Email OTP** under Authentication → Providers if those sign-in methods are required.
+1. In Supabase, paste `supabase/schema.sql` into the SQL Editor and run it once. For an existing installation, apply the migrations in `supabase/migrations/` in filename order. The `20261214213653_admin_management.sql` migration adds scheduled challenge fields, entry statuses, admin audit metadata, and the workout template table; the expanded Admin Console requires this migration. Enable **Google OAuth** and **Email OTP** under Authentication → Providers if those sign-in methods are required.
 2. Set the Supabase Auth **Site URL** to `https://OWNER.github.io/REPOSITORY/` and add that URL to the redirect URL allowlist. Keep a localhost redirect pattern such as `http://localhost:5173/**` for local development.
 3. **Promote Yourself to Admin (Server-Side Only):** After signing up once (the profile trigger creates the profile), run:
    ```sql
