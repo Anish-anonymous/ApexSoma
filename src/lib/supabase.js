@@ -178,6 +178,19 @@ export async function saveCloudState(userId, username, state, today) {
   }
 }
 
+export async function updateCloudUsername(userId, username) {
+  if (!supabase) throw new Error('Supabase is not configured.');
+  const { data, error } = await supabase
+    .from('profiles')
+    .update({ username })
+    .eq('id', userId)
+    .select('username')
+    .single();
+  if (error?.code === '23505') throw new Error('That username is already taken.');
+  if (error) throw error;
+  return data.username;
+}
+
 export async function fetchActiveContests() {
   if (!supabase) return [];
   const { data, error } = await supabase

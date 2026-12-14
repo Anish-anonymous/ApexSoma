@@ -14,6 +14,14 @@ export function getTodayStr(dateObj = new Date()) {
   return `${y}-${m}-${d}`;
 }
 
+export function normalizeUsername(value) {
+  const username = String(value ?? '').trim().toLowerCase();
+  if (!/^[a-z0-9_]{3,20}$/.test(username)) {
+    throw new Error('Username must be 3–20 characters using letters, numbers, or underscores.');
+  }
+  return username;
+}
+
 /**
  * Strict whitelist sanitizer for JSON backup imports.
  * Explicitly blocks privilege-escalation keys (role, googleUser, featureFlags,
