@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { escapeHtml, sanitizeImportedState } from '../src/lib/security.js';
+import { escapeHtml, normalizeUsername, sanitizeImportedState } from '../src/lib/security.js';
 import { calcTargets, kgToLbs, lbsToKg } from '../src/lib/macros.js';
 import { computeNeverMissTwiceStreak } from '../src/lib/streak.js';
 
@@ -11,6 +11,12 @@ const BASE_DEFAULT = {
 };
 
 describe('Security & Privilege-Escalation Prevention', () => {
+  it('normalizes valid account usernames and rejects invalid ones', () => {
+    expect(normalizeUsername('  Apex_User7  ')).toBe('apex_user7');
+    expect(() => normalizeUsername('ab')).toThrow('Username must be 3–20 characters');
+    expect(() => normalizeUsername('not valid')).toThrow('Username must be 3–20 characters');
+  });
+
   it('strips admin/role/featureFlags/customWorldFoods on JSON import', () => {
     const malicious = {
       role: 'admin',
