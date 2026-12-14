@@ -83,6 +83,15 @@ export function sanitizeImportedState(raw, defaultState, todayStr = getTodayStr(
           : null
       }))
     : [];
+  const firstRecordedDate = [
+    ...Object.keys(cleanLogs),
+    ...cleanMeals.map((meal) => meal.date),
+    ...cleanCheckins.map((checkin) => checkin.date)
+  ].sort()[0];
+  const firstActivityDate = /^\d{4}-\d{2}-\d{2}$/.test(raw.firstActivityDate || '')
+    && raw.firstActivityDate <= todayStr
+    ? raw.firstActivityDate
+    : firstRecordedDate || defaultState.firstActivityDate || todayStr;
 
   const cleanNotif = raw.notifications && typeof raw.notifications === 'object' ? raw.notifications : {};
   const rawHabits = raw.dailyHabits && typeof raw.dailyHabits === 'object'
@@ -133,6 +142,7 @@ export function sanitizeImportedState(raw, defaultState, todayStr = getTodayStr(
     loggedMeals: [...cleanMeals, ...legacyMealSummaries],
     checkins: cleanCheckins,
     calendarLogs: cleanLogs,
+    firstActivityDate,
     dailyHabits: {
       water: rawHabits.water === true,
       steps: rawHabits.steps === true,

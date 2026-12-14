@@ -151,6 +151,7 @@ export async function saveCloudState(userId, username, state, today) {
       completedExercises: state.completedExercises,
       swappedHomeSubs: state.swappedHomeSubs,
       workoutDate: state.workoutDate,
+      firstActivityDate: state.firstActivityDate,
       soundEnabled: state.soundEnabled
     }
   }, { onConflict: 'user_id' }));
@@ -220,28 +221,119 @@ export async function fetchActiveContests() {
   if (!supabase) return [];
   const { data, error } = await supabase
     .from('contests')
-    .select('id, title, reward, description, created_at')
+    .select('id, title, reward, description, created_at, starts_at, ends_at')
     .eq('active', true)
     .order('created_at', { ascending: false });
   if (error) throw error;
-  return data || [];
+  const now = Date.now();
+  return (data || []).filter((contest) =>
+    (!contest.starts_at || Date.parse(contest.starts_at) <= now)
+    && (!contest.ends_at || Date.parse(contest.ends_at) > now));
 }
 
 export async function fetchHallOfFame() {
   if (!supabase) return [];
   const { data, error } = await supabase.from('hall_of_fame')
-    .select('id, display_name, username, category, credit, created_at')
+    .select('id, display_name, username, category, credit, created_at, updated_at, updated_by')
     .order('created_at', { ascending: false })
     .limit(100);
   if (error) throw error;
   return data || [];
 }
 
+export async function fetchGlobalFoods() {
+  if (!supabase) return [];
+  const { data, error } = await supabase.from('global_foods')
+    .select('id, name, cuisine, kcal, protein_g, carbs_g, fat_g, credited_username, created_at')
+    .order('name', { ascending: true });
+  if (error) throw error;
+  return data || [];
+}
+
+async function fetchAdminGlobalFoods() {
+  const { data, error } = await supabase.from('global_foods')
+    .select('id, name, cuisine, kcal, protein_g, carbs_g, fat_g, credited_username, created_at, updated_at, updated_by')
+    .order('name', { ascending: true });
+  if (error) throw error;
+  return data || [];
+}
+
+export async function fetchAdminManagementReady() {
+  if (!supabase) return false;
+  const { data, error } = await supabase.from('app_config')
+    .select('value')
+    .eq('key', 'admin_management_schema')
+    .maybeSingle();
+  if (error) throw error;
+  return Number(data?.value?.version) >= 1;
+}
+
+export async function saveGlobalFood(food) {
+  if (!supabase) throw new Error('Supabase is not configured.');
+  const { data, error } = food.id
+    ? await supabase.from('global_foods').update(food).eq('id', food.id).select().single()
+    : await supabase.from('global_foods').insert(food).select().single();
+  if (error) throw error;
+  return data;
+}
+
+export async function saveGlobalFoodsBulk(foods) {
+  if (!supabase) throw new Error('Supabase is not configured.');
+  for (let start = 0; start < foods.length; start += 100) {
+    const { error } = await supabase.from('global_foods').upsert(foods.slice(start, start + 100));
+    if (error) throw error;
+  }
+}
+
+export async function deleteGlobalFood(foodId) {
+  if (!supabase) throw new Error('Supabase is not configured.');
+  const { error } = await supabase.from('global_foods').delete().eq('id', foodId);
+  if (error) throw error;
+}
+
+export async function fetchWorkoutTemplates() {
+  if (!supabase) return [];
+  const { data, error } = await supabase.from('workout_templates')
+    .select('id, goal, day_index, title, focus, gym_exercises, home_exercises, active, created_at, updated_at, updated_by')
+    .order('goal', { ascending: true })
+    .order('day_index', { ascending: true });
+  if (error) throw error;
+  return data || [];
+}
+
+export async function saveWorkoutTemplate(template) {
+  if (!supabase) throw new Error('Supabase is not configured.');
+  const query = supabase.from('workout_templates');
+  const operation = template.id
+    ? query.update(template).eq('id', template.id)
+    : query.upsert(template, { onConflict: 'goal,day_index' });
+  const { data, error } = await operation
+    .select('id, goal, day_index, title, focus, gym_exercises, home_exercises, active, created_at, updated_at, updated_by')
+    .single();
+  if (error) throw error;
+  return data;
+}
+
+export async function saveWorkoutTemplatesBulk(templates) {
+  if (!supabase) throw new Error('Supabase is not configured.');
+  for (let start = 0; start < templates.length; start += 100) {
+    const { error } = await supabase.from('workout_templates')
+      .upsert(templates.slice(start, start + 100), { onConflict: 'goal,day_index' });
+    if (error) throw error;
+  }
+}
+
+export async function deleteWorkoutTemplate(templateId) {
+  if (!supabase) throw new Error('Supabase is not configured.');
+  const { error } = await supabase.from('workout_templates').delete().eq('id', templateId);
+  if (error) throw error;
+}
+
 export async function addHallOfFameEntry(entry) {
   if (!supabase) throw new Error('Supabase is not configured.');
   const { data, error } = await supabase.from('hall_of_fame')
     .insert(entry)
-    .select('id, display_name, username, category, credit, created_at')
+    .select('id, display_name, username, category, credit, created_at, updated_at, updated_by')
     .single();
   if (error) throw error;
   return data;
@@ -258,7 +350,7 @@ export async function fetchUserContestEntries(userId) {
   if (!supabase) return [];
   const { data, error } = await supabase
     .from('contest_entries')
-    .select('id, contest_id, username, detail, created_at')
+    .select('id, contest_id, username, detail, status, created_at')
     .eq('user_id', userId);
   if (error) throw error;
   return data || [];
@@ -269,7 +361,7 @@ export async function submitContestEntry(entry) {
   const { data, error } = await supabase
     .from('contest_entries')
     .insert(entry)
-    .select('id, contest_id, username, detail, created_at')
+    .select('id, contest_id, username, detail, status, created_at')
     .single();
   if (error) throw error;
   return data;
@@ -277,14 +369,39 @@ export async function submitContestEntry(entry) {
 
 export async function fetchAdminData() {
   if (!supabase) throw new Error('Supabase is not configured.');
-  const [contestsResult, entriesResult, announcementResult] = await Promise.all([
-    supabase.from('contests').select('id, title, reward, description, active, created_at').order('created_at', { ascending: false }),
-    supabase.from('contest_entries').select('id, contest_id, username, detail, created_at').order('created_at', { ascending: false }).limit(200),
+  if (!await fetchAdminManagementReady()) {
+    throw new Error('Apply the admin_management migration before using the expanded admin console.');
+  }
+  const [contests, entries, recognitions, foods, templates, announcementResult] = await Promise.all([
+    fetchAllRows(supabase.from('contests')
+      .select('id, title, reward, description, active, starts_at, ends_at, created_at, updated_at, updated_by')
+      .order('created_at', { ascending: false })),
+    fetchAllRows(supabase.from('contest_entries')
+      .select('id, contest_id, username, detail, status, created_at, updated_at, updated_by')
+      .order('created_at', { ascending: false })),
+    fetchHallOfFame(),
+    fetchAdminGlobalFoods(),
+    fetchWorkoutTemplates(),
     supabase.from('app_config').select('value').eq('key', 'announcement').maybeSingle()
   ]);
+  const actorIds = [...new Set([
+    ...contests.map((contest) => contest.updated_by),
+    ...entries.map((entry) => entry.updated_by),
+    ...recognitions.map((entry) => entry.updated_by),
+    ...foods.map((food) => food.updated_by),
+    ...templates.map((template) => template.updated_by)
+  ].filter(Boolean))];
+  const actorsResult = actorIds.length
+    ? await supabase.from('profiles').select('id, username').in('id', actorIds)
+    : { data: [], error: null };
+  const actors = assertCloudResult(actorsResult) || [];
   return {
-    contests: assertCloudResult(contestsResult) || [],
-    entries: assertCloudResult(entriesResult) || [],
+    contests,
+    entries,
+    recognitions,
+    foods,
+    templates,
+    actors: Object.fromEntries(actors.map((actor) => [actor.id, actor.username])),
     announcement: assertCloudResult(announcementResult)?.value || { enabled: false, text: '' }
   };
 }
@@ -293,15 +410,55 @@ export async function createContest(contest) {
   if (!supabase) throw new Error('Supabase is not configured.');
   const { data, error } = await supabase.from('contests')
     .insert(contest)
-    .select('id, title, reward, description, active, created_at')
+    .select('id, title, reward, description, active, starts_at, ends_at, created_at, updated_at, updated_by')
     .single();
   if (error) throw error;
   return data;
 }
 
+export async function updateContest(contestId, contest) {
+  if (!supabase) throw new Error('Supabase is not configured.');
+  const { data, error } = await supabase.from('contests')
+    .update(contest)
+    .eq('id', contestId)
+    .select('id, title, reward, description, active, starts_at, ends_at, created_at, updated_at, updated_by')
+    .single();
+  if (error) throw error;
+  return data;
+}
+
+export async function deleteContest(contestId) {
+  if (!supabase) throw new Error('Supabase is not configured.');
+  const { error } = await supabase.from('contests').delete().eq('id', contestId);
+  if (error) throw error;
+}
+
 export async function setContestActive(contestId, active) {
   if (!supabase) throw new Error('Supabase is not configured.');
   const { error } = await supabase.from('contests').update({ active }).eq('id', contestId);
+  if (error) throw error;
+}
+
+export async function updateContestEntryStatus(entryId, status) {
+  if (!supabase) throw new Error('Supabase is not configured.');
+  const { error } = await supabase.from('contest_entries').update({ status }).eq('id', entryId);
+  if (error) throw error;
+}
+
+export async function updateHallOfFameEntry(entryId, entry) {
+  if (!supabase) throw new Error('Supabase is not configured.');
+  const { data, error } = await supabase.from('hall_of_fame')
+    .update(entry)
+    .eq('id', entryId)
+    .select('id, display_name, username, category, credit, created_at, updated_at, updated_by')
+    .single();
+  if (error) throw error;
+  return data;
+}
+
+export async function deleteHallOfFameEntry(entryId) {
+  if (!supabase) throw new Error('Supabase is not configured.');
+  const { error } = await supabase.from('hall_of_fame').delete().eq('id', entryId);
   if (error) throw error;
 }
 
