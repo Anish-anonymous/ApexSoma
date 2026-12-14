@@ -1,13 +1,13 @@
 import './styles/main.css';
 import { createIcons, icons } from 'lucide';
-import { escapeHtml, getTodayStr, sanitizeImportedState } from './lib/security.js';
+import { escapeHtml, getTodayStr, normalizeUsername, sanitizeImportedState } from './lib/security.js';
 import { calcTargets, kgToLbs, lbsToKg, cmToIn, inToCm, formatHeight } from './lib/macros.js';
 import { computeNeverMissTwiceStreak } from './lib/streak.js';
 import {
   isCloudConfigured, signInWithGoogleOAuth, sendEmailOtp, verifyEmailOtp, signOutCloud,
   fetchVerifiedSession, loadCloudState, saveCloudState, fetchActiveContests,
   fetchAnnouncement, fetchUserContestEntries, submitContestEntry, fetchAdminData,
-  createContest, setContestActive, saveAnnouncement
+  createContest, setContestActive, saveAnnouncement, updateCloudUsername
 } from './lib/supabase.js';
 import { initPoseLandmarker, evaluatePoseRep } from './lib/pose.js';
 import { scanMealPhoto } from './lib/vision.js';
@@ -98,7 +98,7 @@ function saveState() {
     state.loggedMeals.forEach((meal) => { if (!meal.id) meal.id = createUuid(); });
   }
   try { localStorage.setItem(activeStorageKey, JSON.stringify(state)); } catch (_) {}
-  if (!cloudSession.user) return;
+  if (!cloudSession.user) return true;
 
   const userId = cloudSession.user.id;
   const accountStorageKey = activeStorageKey;
@@ -114,7 +114,9 @@ function saveState() {
     }
   }).catch((err) => {
     toast(`Cloud sync failed: ${err instanceof Error ? err.message : 'Unexpected error'}`);
+    return false;
   });
+  return cloudSyncQueue;
 }
 
 function toast(msg) {
@@ -714,9 +716,20 @@ document.getElementById('tracker-mode-switch').addEventListener('click', async (
 const profModal = document.getElementById('modal-profile');
 function populateProfileInputs() {
   const imp = state.profile.unitSystem === 'imperial';
+  const usernameInput = document.getElementById('prof-username');
+  const emailInput = document.getElementById('account-email');
+  const accountHelp = document.getElementById('account-details-help');
   document.getElementById('lbl-weight').textContent = imp ? 'Weight (lbs)' : 'Weight (kg)';
   document.getElementById('lbl-target').textContent = imp ? 'Target (lbs)' : 'Target (kg)';
   document.getElementById('lbl-height').textContent = imp ? 'Height (in)' : 'Height (cm)';
+  usernameInput.value = cloudSession.profile?.username || '';
+  usernameInput.disabled = !cloudSession.user;
+  usernameInput.required = Boolean(cloudSession.user);
+  emailInput.value = cloudSession.user?.email || '';
+  emailInput.placeholder = cloudSession.user ? '' : 'Sign in to view your email';
+  accountHelp.textContent = cloudSession.user
+    ? 'Your username is public on challenge entries. Use 3–20 letters, numbers, or underscores.'
+    : 'Sign in to edit your account username. Display name and fitness settings are available below.';
   document.getElementById('prof-name').value = state.profile.name;
   document.getElementById('prof-sex').value = state.profile.sex;
   document.getElementById('prof-age').value = state.profile.age;
@@ -743,8 +756,24 @@ document.getElementById('btn-test-notif').addEventListener('click', async () => 
   toast(res.delivered ? 'Notification sent!' : `Silenced: ${res.reason}`);
 });
 
-document.getElementById('profile-form').addEventListener('submit', (e) => {
+document.getElementById('profile-form').addEventListener('submit', async (e) => {
   e.preventDefault();
+  if (cloudSession.user) {
+    let username;
+    try {
+      username = normalizeUsername(document.getElementById('prof-username').value);
+      if (username !== cloudSession.profile.username) {
+        await cloudSyncQueue;
+        await updateCloudUsername(cloudSession.user.id, username);
+        cloudSession.profile.username = username;
+        renderAuthAndAdmin();
+      }
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Could not update your username.');
+      return;
+    }
+  }
+
   const prevImp = state.profile.unitSystem === 'imperial';
   const nextUnits = document.getElementById('prof-units').value;
   const rawW = Number(document.getElementById('prof-weight').value) || 80;
@@ -760,10 +789,10 @@ document.getElementById('profile-form').addEventListener('submit', (e) => {
   state.profile.bodyType = document.getElementById('prof-bodytype').value;
   state.profile.unitSystem = nextUnits;
   state.profile.language = document.getElementById('prof-lang').value;
-  saveState();
+  if (!await saveState()) return;
   closeAccessibleModal(profModal);
   renderAll();
-  toast('Settings saved!');
+  toast('Account details and settings saved!');
 });
 
 // Whitelisted Export / Import Backup
