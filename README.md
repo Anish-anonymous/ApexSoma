@@ -9,7 +9,7 @@ Modular production starter for **ApexSoma**:
 - **Full Accessibility, Sex-Aware BMR, Imperial Inputs & Key-Based i18n:** Male/Female Mifflin-St Jeor (`+5` / `-161`), aligned `16+` age floor, true `lbs`/`in` input conversion, 6-language key-based i18n (with Arabic RTL), and ARIA dialog attributes.
 
 ## Current Launch Scope
-- Supabase sign-in verifies a server-managed profile and role. Account profile settings, workout selections, meals, and activity calendar records sync to the signed-in user's private account; guest data remains on that device. On first sign-in, guest records merge into that account.
+- Supabase sign-in verifies a server-managed profile and role. The Settings dialog displays the signed-in email and lets account holders update their unique username; display name, profile settings, workout selections, meals, and activity calendar records sync to the signed-in user's private account. Guest data remains on that device. On first sign-in, guest records merge into that account.
 - Calendar writes are server-restricted to the current day to prevent backdating. Previously synced records remain readable across devices; legacy local-only past entries remain on their original device.
 - The role-gated Admin console can publish/close challenges and manage the public announcement. Active challenges accept one private entry per account; entry details are visible only to the entrant and admins.
 - Photo scanning requires a deployed Edge Function, `GEMINI_API_KEY`, an authenticated user, and a configured Supabase project. Without these, users can still log dishes manually.

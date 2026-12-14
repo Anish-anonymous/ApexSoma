@@ -201,7 +201,7 @@
 
   <!-- Profile Modal (Accessible Dialog) -->
   <div id="modal-profile" role="dialog" aria-modal="true" aria-labelledby="prof-modal-title" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-    <div class="glass-card w-full max-w-md rounded-2xl p-6 space-y-4 text-xs">
+    <div class="glass-card w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl p-6 space-y-4 text-xs">
       <div class="flex items-center justify-between">
         <h3 id="prof-modal-title" class="text-base font-extrabold text-white">Personalize ApexSoma</h3>
         <button type="button" id="btn-profile-close" aria-label="Close settings" class="text-slate-400 hover:text-white">&times;</button>
@@ -211,6 +211,18 @@
         <button type="button" id="btn-test-notif" class="rounded-xl border border-borderc bg-obsidian py-2 font-semibold text-skyc">Test Smart Alert</button>
       </div>
       <form id="profile-form" class="space-y-2.5">
+        <section class="space-y-2 rounded-xl border border-borderc bg-obsidian/50 p-3" aria-labelledby="account-details-title">
+          <h4 id="account-details-title" class="font-bold text-white">Account details</h4>
+          <div>
+            <label for="account-email" class="text-slate-400">Signed-in email</label>
+            <input id="account-email" type="email" readonly class="mt-0.5 w-full rounded-lg border border-borderc bg-surface px-2.5 py-1.5 text-slate-300" />
+          </div>
+          <div>
+            <label for="prof-username" class="text-slate-400">Username</label>
+            <input id="prof-username" type="text" autocomplete="username" minlength="3" maxlength="20" pattern="[A-Za-z0-9_]{3,20}" title="Use 3–20 letters, numbers, or underscores." class="mt-0.5 w-full rounded-lg border border-borderc bg-surface px-2.5 py-1.5 text-white disabled:cursor-not-allowed disabled:opacity-60" />
+            <p id="account-details-help" class="mt-1 text-[10px] text-slate-400">Sign in to edit your account username. Display name and fitness settings are available below.</p>
+          </div>
+        </section>
         <div class="grid grid-cols-3 gap-2">
           <div><label class="text-slate-400">Name</label><input id="prof-name" class="mt-0.5 w-full rounded-lg border border-borderc bg-obsidian px-2.5 py-1.5 text-white" /></div>
           <div><label class="text-slate-400">Sex</label><select id="prof-sex" class="mt-0.5 w-full rounded-lg border border-borderc bg-obsidian px-2 py-1.5 text-white"><option value="male">Male</option><option value="female">Female</option></select></div>
