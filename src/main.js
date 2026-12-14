@@ -3,7 +3,12 @@ import { createIcons, icons } from 'lucide';
 import { escapeHtml, getTodayStr, sanitizeImportedState } from './lib/security.js';
 import { calcTargets, kgToLbs, lbsToKg, cmToIn, inToCm, formatHeight } from './lib/macros.js';
 import { computeNeverMissTwiceStreak } from './lib/streak.js';
-import { isCloudConfigured, signInWithGoogleOAuth, sendEmailOtp, verifyEmailOtp, signOutCloud, fetchVerifiedSession } from './lib/supabase.js';
+import {
+  isCloudConfigured, signInWithGoogleOAuth, sendEmailOtp, verifyEmailOtp, signOutCloud,
+  fetchVerifiedSession, loadCloudState, saveCloudState, fetchActiveContests,
+  fetchAnnouncement, fetchUserContestEntries, submitContestEntry, fetchAdminData,
+  createContest, setContestActive, saveAnnouncement
+} from './lib/supabase.js';
 import { initPoseLandmarker, evaluatePoseRep } from './lib/pose.js';
 import { scanMealPhoto } from './lib/vision.js';
 import { getQuietStatus, fireSmartNotification } from './lib/notifications.js';
@@ -13,6 +18,7 @@ import { t, TRANSLATIONS } from './i18n/translations.js';
 import { WORLD_FOODS, GOAL_WORKOUT_PLANS, SCIENCE_CARDS } from './data/catalog.js';
 
 const STORAGE_KEY = 'apexsoma_prod_state_v1';
+const GUEST_STORAGE_KEY = STORAGE_KEY;
 const NOW = new Date();
 
 const DEFAULT_STATE = {
@@ -48,7 +54,12 @@ const DEFAULT_STATE = {
 };
 
 let state = loadState();
+let activeStorageKey = GUEST_STORAGE_KEY;
 let cloudSession = { user: null, profile: null, isAdmin: false };
+let cloudSyncQueue = Promise.resolve();
+let activeContests = [];
+let myContestEntries = [];
+let adminData = null;
 let trackerMode = 'off';
 let camStream = null;
 let rafId = null;
@@ -57,20 +68,53 @@ let repDown = false;
 let isoElapsed = 0;
 let isoLastTs = 0;
 
-function loadState() {
+function loadStoredState(storageKey) {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const restored = sanitizeImportedState(JSON.parse(raw), DEFAULT_STATE);
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(restored)); } catch (_) {}
-      return restored;
-    }
+    const raw = localStorage.getItem(storageKey);
+    if (!raw) return null;
+    const restored = sanitizeImportedState(JSON.parse(raw), DEFAULT_STATE);
+    localStorage.setItem(storageKey, JSON.stringify(restored));
+    return restored;
   } catch (_) {}
-  return JSON.parse(JSON.stringify(DEFAULT_STATE));
+  return null;
+}
+
+function loadState(storageKey = GUEST_STORAGE_KEY) {
+  return loadStoredState(storageKey) || JSON.parse(JSON.stringify(DEFAULT_STATE));
+}
+
+function createUuid() {
+  if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
+  if (!globalThis.crypto?.getRandomValues) throw new Error('Secure random IDs are unavailable in this browser.');
+  const bytes = globalThis.crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = [...bytes].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
 function saveState() {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
+  if (cloudSession.user) {
+    state.loggedMeals.forEach((meal) => { if (!meal.id) meal.id = createUuid(); });
+  }
+  try { localStorage.setItem(activeStorageKey, JSON.stringify(state)); } catch (_) {}
+  if (!cloudSession.user) return;
+
+  const userId = cloudSession.user.id;
+  const accountStorageKey = activeStorageKey;
+  const revision = `${Date.now()}-${Math.random()}`;
+  localStorage.setItem(`${accountStorageKey}:pending`, revision);
+  const snapshot = JSON.parse(JSON.stringify(state));
+  const username = cloudSession.profile?.username;
+  cloudSyncQueue = cloudSyncQueue.then(async () => {
+    if (!username) throw new Error('Your verified profile is not available for cloud sync.');
+    await saveCloudState(userId, username, snapshot, getTodayStr());
+    if (localStorage.getItem(`${accountStorageKey}:pending`) === revision) {
+      localStorage.removeItem(`${accountStorageKey}:pending`);
+    }
+  }).catch((err) => {
+    toast(`Cloud sync failed: ${err instanceof Error ? err.message : 'Unexpected error'}`);
+  });
 }
 
 function toast(msg) {
@@ -138,7 +182,7 @@ function renderNutrition() {
     .map((meal, index) => ({ meal, index }))
     .filter(({ meal }) => meal.date === getTodayStr());
   if (!todayMeals.length) {
-    list.innerHTML = '<span class="text-slate-400">No meals logged yet today. App data is stored on this device.</span>';
+    list.innerHTML = `<span class="text-slate-400">No meals logged yet today. ${cloudSession.user ? 'Your account syncs meals across devices.' : 'Guest data stays on this device.'}</span>`;
     return;
   }
   list.innerHTML = todayMeals.map(({ meal: m, index }) => `
@@ -219,8 +263,200 @@ function renderAll() {
   renderNutrition();
   renderWorkouts();
   renderCalendarAndScience();
+  renderContests();
+  renderAnnouncement();
   renderAuthAndAdmin();
   createIcons({ icons });
+}
+
+function renderContests() {
+  const container = document.getElementById('contests-list');
+  if (!container) return;
+  if (!isCloudConfigured) {
+    container.innerHTML = '<p class="text-xs text-slate-400">Connect Supabase to load challenges.</p>';
+    return;
+  }
+  if (!activeContests.length) {
+    container.innerHTML = '<p class="text-xs text-slate-400">No active challenges right now.</p>';
+    return;
+  }
+  container.innerHTML = activeContests.map((contest) => {
+    const entered = myContestEntries.some((entry) => entry.contest_id === contest.id);
+    return `
+      <article class="rounded-xl border border-borderc bg-obsidian/60 p-4">
+        <div class="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h3 class="font-bold text-white">${escapeHtml(contest.title)}</h3>
+            <p class="mt-1 text-xs text-slate-300">${escapeHtml(contest.description)}</p>
+            <p class="mt-2 text-xs font-semibold text-mint">${escapeHtml(contest.reward)}</p>
+          </div>
+          <span class="rounded-lg border border-borderc px-2 py-1 text-[10px] text-slate-400">${entered ? 'Entry submitted' : 'Open'}</span>
+        </div>
+        ${entered ? '' : `
+          <form data-contest-entry="${escapeHtml(contest.id)}" class="mt-3 flex flex-col gap-2 sm:flex-row">
+            <input name="detail" maxlength="500" required placeholder="Share your challenge entry (max 500 characters)" aria-label="Challenge entry" class="min-w-0 flex-1 rounded-lg border border-borderc bg-surface px-3 py-2 text-xs text-white" />
+            <button type="submit" class="rounded-lg bg-ember px-4 py-2 text-xs font-bold text-white">Join challenge</button>
+          </form>
+        `}
+      </article>
+    `;
+  }).join('');
+}
+
+function renderAnnouncement(value) {
+  const banner = document.getElementById('announcement-banner');
+  if (!banner) return;
+  const announcement = value || { enabled: false, text: '' };
+  banner.textContent = announcement.text || '';
+  banner.classList.toggle('hidden', !announcement.enabled || !announcement.text);
+}
+
+async function loadContests() {
+  if (!isCloudConfigured) {
+    activeContests = [];
+    myContestEntries = [];
+    renderContests();
+    return;
+  }
+  try {
+    const [contests, entries] = await Promise.all([
+      fetchActiveContests(),
+      cloudSession.user ? fetchUserContestEntries(cloudSession.user.id) : Promise.resolve([])
+    ]);
+    activeContests = contests;
+    myContestEntries = entries;
+    renderContests();
+  } catch (err) {
+    toast(`Could not load challenges: ${err instanceof Error ? err.message : 'Unexpected error'}`);
+  }
+}
+
+async function loadAnnouncement() {
+  if (!isCloudConfigured) return;
+  try {
+    renderAnnouncement(await fetchAnnouncement());
+  } catch (err) {
+    toast(`Could not load announcement: ${err instanceof Error ? err.message : 'Unexpected error'}`);
+  }
+}
+
+function renderAdminConsole() {
+  if (!adminData) return;
+  const contests = document.getElementById('admin-contests-list');
+  contests.innerHTML = adminData.contests.length ? adminData.contests.map((contest) => `
+    <article class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-borderc bg-obsidian/60 p-3">
+      <div>
+        <strong class="text-white">${escapeHtml(contest.title)}</strong>
+        <span class="ml-2">${contest.active ? 'Open' : 'Closed'}</span>
+      </div>
+      <button type="button" data-contest-toggle="${escapeHtml(contest.id)}" data-active="${contest.active ? 'true' : 'false'}" class="rounded-lg border border-borderc px-3 py-1.5">${contest.active ? 'Close entries' : 'Reopen entries'}</button>
+    </article>
+  `).join('') : '<p>No challenges have been created.</p>';
+
+  const contestNames = new Map(adminData.contests.map((contest) => [contest.id, contest.title]));
+  const entries = document.getElementById('admin-contest-entries');
+  entries.innerHTML = adminData.entries.length ? adminData.entries.map((entry) => `
+    <article class="rounded-xl border border-borderc bg-obsidian/60 p-3">
+      <div class="font-semibold text-white">${escapeHtml(contestNames.get(entry.contest_id) || 'Challenge')} · @${escapeHtml(entry.username)}</div>
+      <p class="mt-1 whitespace-pre-wrap">${escapeHtml(entry.detail)}</p>
+    </article>
+  `).join('') : '<p>No entries have been submitted.</p>';
+
+  const announcementForm = document.getElementById('admin-announcement-form');
+  announcementForm.elements.enabled.checked = Boolean(adminData.announcement.enabled);
+  announcementForm.elements.text.value = adminData.announcement.text || '';
+}
+
+async function loadAdminConsole() {
+  if (!cloudSession.isAdmin) return;
+  try {
+    adminData = await fetchAdminData();
+    renderAdminConsole();
+  } catch (err) {
+    toast(`Could not load admin data: ${err instanceof Error ? err.message : 'Unexpected error'}`);
+  }
+}
+
+function mergeMealRows(cloudMeals, localMeals) {
+  const mealsById = new Map();
+  for (const meal of cloudMeals) {
+    mealsById.set(meal.id, {
+      id: meal.id,
+      name: meal.name,
+      kcal: Number(meal.kcal) || 0,
+      pro: Number(meal.protein_g) || 0,
+      carb: Number(meal.carbs_g) || 0,
+      fat: Number(meal.fat_g) || 0,
+      date: meal.log_date
+    });
+  }
+  for (const meal of localMeals) {
+    if (!meal.id) meal.id = createUuid();
+    mealsById.set(meal.id, meal);
+  }
+  return [...mealsById.values()];
+}
+
+function mapCloudProfile(profile, fallback) {
+  if (!profile) return fallback;
+  return {
+    ...fallback,
+    name: profile.display_name || fallback.name,
+    sex: profile.sex,
+    age: Number(profile.age),
+    weight: Number(profile.weight_kg),
+    height: Number(profile.height_cm),
+    targetWeight: Number(profile.target_weight_kg),
+    bodyType: profile.body_type,
+    diet: profile.diet,
+    trainingPref: profile.training_pref,
+    unitSystem: profile.unit_system,
+    language: profile.language
+  };
+}
+
+async function activateCloudSession(session) {
+  if (!session.user) {
+    cloudSession = session;
+    return;
+  }
+  if (!session.profile?.username) throw new Error('Your Supabase profile is missing. Please try signing in again.');
+
+  const accountStorageKey = `${STORAGE_KEY}:${session.user.id}`;
+  const cachedState = loadStoredState(accountStorageKey);
+  const localState = cachedState || JSON.parse(JSON.stringify(state));
+  localState.loggedMeals.forEach((meal) => { if (!meal.id) meal.id = createUuid(); });
+  const hasPendingChanges = localStorage.getItem(`${accountStorageKey}:pending`) !== null;
+  const cloud = await loadCloudState(session.user.id);
+  const preferCloudSettings = Boolean(cloud.preferences) && !hasPendingChanges;
+  const localProfileChanged = JSON.stringify(localState.profile) !== JSON.stringify(DEFAULT_STATE.profile);
+  const cloudCalendar = Object.fromEntries(cloud.calendar.map((entry) => [entry.log_date, entry.status]));
+  const localRecords = cachedState && !hasPendingChanges
+    ? { loggedMeals: [], calendarLogs: {} }
+    : localState;
+  const baseSettings = (preferCloudSettings || (!cachedState && !localProfileChanged)) ? {
+    ...localState,
+    profile: mapCloudProfile(cloud.profile, localState.profile),
+    ...(cloud.preferences ? {
+      workoutGoal: cloud.preferences.workout_goal,
+      workoutEnv: cloud.preferences.workout_env,
+      activeWorkoutDay: Number(cloud.preferences.active_workout_day) || 0,
+      dayType: cloud.preferences.day_type,
+      eatingMode: cloud.preferences.eating_mode,
+      notifications: { ...DEFAULT_STATE.notifications, ...(cloud.preferences.notifications || {}) }
+    } : {})
+  } : localState;
+
+  state = {
+    ...baseSettings,
+    loggedMeals: mergeMealRows(cloud.meals, localRecords.loggedMeals),
+    calendarLogs: { ...cloudCalendar, ...localState.calendarLogs }
+  };
+  activeStorageKey = accountStorageKey;
+  cloudSession = session;
+  saveState();
+  renderAll();
+  await loadContests();
 }
 
 // Navigation
@@ -233,7 +469,94 @@ document.querySelectorAll('[data-tab]').forEach((btn) => {
       if (sec) sec.classList.toggle('hidden', id !== target);
     });
     document.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('active', b.dataset.tab === target));
+    if (target === 'admin') void loadAdminConsole();
   });
+});
+
+document.getElementById('contests-list').addEventListener('submit', async (e) => {
+  const form = e.target.closest('form[data-contest-entry]');
+  if (!form) return;
+  e.preventDefault();
+  if (!cloudSession.user) {
+    toast('Sign in before joining a challenge.');
+    openAccessibleModal(authModal, document.getElementById('btn-auth-open'));
+    return;
+  }
+  const detail = new FormData(form).get('detail')?.toString().trim() || '';
+  if (!detail || detail.length > 500) {
+    toast('Write a challenge entry of 1–500 characters.');
+    return;
+  }
+  try {
+    const entry = await submitContestEntry({
+      contest_id: form.dataset.contestEntry,
+      user_id: cloudSession.user.id,
+      username: cloudSession.profile.username,
+      detail
+    });
+    myContestEntries.push(entry);
+    renderContests();
+    toast('Challenge entry submitted.');
+  } catch (err) {
+    toast(`Could not submit entry: ${err instanceof Error ? err.message : 'Unexpected error'}`);
+  }
+});
+
+document.getElementById('admin-contest-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (!cloudSession.isAdmin) return;
+  const form = e.currentTarget;
+  const values = new FormData(form);
+  const title = String(values.get('title') || '').trim();
+  const reward = String(values.get('reward') || '').trim();
+  const description = String(values.get('description') || '').trim();
+  if (!title || title.length > 80 || !reward || reward.length > 100 || !description || description.length > 500) {
+    toast('Enter a title, reward, and description within the indicated limits.');
+    return;
+  }
+  try {
+    await createContest({
+      title,
+      reward,
+      description,
+      active: form.elements.active.checked
+    });
+    form.reset();
+    await Promise.all([loadAdminConsole(), loadContests()]);
+    toast('Challenge published.');
+  } catch (err) {
+    toast(`Could not publish challenge: ${err instanceof Error ? err.message : 'Unexpected error'}`);
+  }
+});
+
+document.getElementById('admin-contests-list').addEventListener('click', async (e) => {
+  const button = e.target.closest('[data-contest-toggle]');
+  if (!button || !cloudSession.isAdmin) return;
+  try {
+    await setContestActive(button.dataset.contestToggle, button.dataset.active !== 'true');
+    await Promise.all([loadAdminConsole(), loadContests()]);
+    toast('Challenge status updated.');
+  } catch (err) {
+    toast(`Could not update challenge: ${err instanceof Error ? err.message : 'Unexpected error'}`);
+  }
+});
+
+document.getElementById('admin-announcement-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (!cloudSession.isAdmin) return;
+  const form = e.currentTarget;
+  const announcement = {
+    enabled: form.elements.enabled.checked,
+    text: form.elements.text.value.trim().slice(0, 500)
+  };
+  try {
+    await saveAnnouncement(announcement);
+    renderAnnouncement(announcement);
+    await loadAdminConsole();
+    toast('Announcement saved.');
+  } catch (err) {
+    toast(`Could not save announcement: ${err instanceof Error ? err.message : 'Unexpected error'}`);
+  }
 });
 
 // Log World Dish (works for guests locally)
@@ -457,6 +780,7 @@ document.getElementById('input-import-json').addEventListener('change', (e) => {
   reader.onload = (ev) => {
     try {
       state = sanitizeImportedState(JSON.parse(ev.target.result), DEFAULT_STATE);
+      state.loggedMeals.forEach((meal) => { delete meal.id; });
       saveState();
       renderAll();
       toast('Backup imported safely (whitelisted fields only).');
@@ -485,19 +809,29 @@ document.getElementById('otp-form').addEventListener('submit', async (e) => {
       toast('6-digit OTP sent to your email!');
     } else {
       await verifyEmailOtp(email, code);
-      cloudSession = await fetchVerifiedSession();
+      await activateCloudSession(await fetchVerifiedSession());
       closeAccessibleModal(authModal);
-      renderAuthAndAdmin();
+      await loadAdminConsole();
       toast('Signed in via verified Email OTP!');
     }
   } catch (err) { toast(err.message); }
 });
 document.getElementById('btn-signout').addEventListener('click', async () => {
-  await signOutCloud();
-  cloudSession = { user: null, profile: null, isAdmin: false };
-  renderAuthAndAdmin();
-  closeAccessibleModal(authModal);
-  toast('Signed out.');
+  try {
+    await cloudSyncQueue;
+    await signOutCloud();
+    cloudSession = { user: null, profile: null, isAdmin: false };
+    activeStorageKey = GUEST_STORAGE_KEY;
+    state = loadState(GUEST_STORAGE_KEY);
+    myContestEntries = [];
+    adminData = null;
+    renderAll();
+    await loadContests();
+    closeAccessibleModal(authModal);
+    toast('Signed out.');
+  } catch (err) {
+    toast(`Could not sign out: ${err instanceof Error ? err.message : 'Unexpected error'}`);
+  }
 });
 
 // Global Escape & Backdrop Close
@@ -519,8 +853,15 @@ document.getElementById('btn-install-pwa').addEventListener('click', async () =>
 });
 
 (async () => {
-  if (isCloudConfigured) {
-    cloudSession = await fetchVerifiedSession();
+  try {
+    if (isCloudConfigured) {
+      await activateCloudSession(await fetchVerifiedSession());
+      await loadAdminConsole();
+    }
+    await Promise.all([loadContests(), loadAnnouncement()]);
+    renderAll();
+  } catch (err) {
+    toast(`Cloud account could not be loaded: ${err instanceof Error ? err.message : 'Unexpected error'}`);
+    renderAll();
   }
-  renderAll();
 })();
