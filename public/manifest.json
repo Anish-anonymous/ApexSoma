@@ -1,0 +1,25 @@
+{
+  "name": "ApexSoma — Adaptive Body-Type Recomp OS",
+  "short_name": "ApexSoma",
+  "description": "Body-type adaptive fitness, anti-binge nutrition, isometric holds, and Never Miss Twice consistency tracking.",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0B0F17",
+  "theme_color": "#0B0F17",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
