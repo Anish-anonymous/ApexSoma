@@ -223,6 +223,9 @@ create table if not exists public.contest_entries (
 create index if not exists contest_entries_filter_idx
   on public.contest_entries (contest_id, status, created_at desc);
 
+create index if not exists contest_entries_user_id_idx
+  on public.contest_entries (user_id);
+
 create or replace function public.validate_contest_entry()
 returns trigger
 language plpgsql
@@ -301,37 +304,48 @@ alter table public.hall_of_fame enable row level security;
 alter table public.workout_templates enable row level security;
 
 -- Profiles policies
-create policy "Users view own profile" on public.profiles for select using (auth.uid() = id or public.is_admin());
-create policy "Users insert own profile" on public.profiles for insert with check (auth.uid() = id and role = 'user');
-create policy "Users update own profile" on public.profiles for update using (auth.uid() = id);
+create policy "Users view own profile" on public.profiles for select to authenticated using ((select auth.uid()) = id or public.is_admin());
+create policy "Users insert own profile" on public.profiles for insert to authenticated with check ((select auth.uid()) = id and role = 'user');
+create policy "Users update own profile" on public.profiles for update to authenticated using ((select auth.uid()) = id) with check ((select auth.uid()) = id);
 
 -- Account settings and workout selections.
-create policy "Users manage own preferences" on public.user_preferences for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+create policy "Users manage own preferences" on public.user_preferences for all to authenticated using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
 
 -- Calendar & Meals policies
-create policy "Users manage own calendar" on public.calendar_logs for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
-create policy "Users manage own meals" on public.meal_logs for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
-create policy "Users manage own body check-ins" on public.body_checkins for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+create policy "Users manage own calendar" on public.calendar_logs for all to authenticated using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
+create policy "Users manage own meals" on public.meal_logs for all to authenticated using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
+create policy "Users manage own body check-ins" on public.body_checkins for all to authenticated using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
 
 -- Public read / Admin write policies
 create policy "Public read config" on public.app_config for select using (true);
-create policy "Admin write config" on public.app_config for all using (public.is_admin()) with check (public.is_admin());
+create policy "Admin insert config" on public.app_config for insert to authenticated with check (public.is_admin());
+create policy "Admin update config" on public.app_config for update to authenticated using (public.is_admin()) with check (public.is_admin());
+create policy "Admin delete config" on public.app_config for delete to authenticated using (public.is_admin());
 
 create policy "Public read global foods" on public.global_foods for select using (true);
-create policy "Admin write global foods" on public.global_foods for all using (public.is_admin()) with check (public.is_admin());
+create policy "Admin insert global foods" on public.global_foods for insert to authenticated with check (public.is_admin());
+create policy "Admin update global foods" on public.global_foods for update to authenticated using (public.is_admin()) with check (public.is_admin());
+create policy "Admin delete global foods" on public.global_foods for delete to authenticated using (public.is_admin());
 
 create policy "Public read contests" on public.contests for select using (true);
-create policy "Admin write contests" on public.contests for all using (public.is_admin()) with check (public.is_admin());
+create policy "Admin insert contests" on public.contests for insert to authenticated with check (public.is_admin());
+create policy "Admin update contests" on public.contests for update to authenticated using (public.is_admin()) with check (public.is_admin());
+create policy "Admin delete contests" on public.contests for delete to authenticated using (public.is_admin());
 
-create policy "Users insert own contest entry" on public.contest_entries for insert with check (auth.uid() = user_id);
-create policy "Users view own entries or admin" on public.contest_entries for select using (auth.uid() = user_id or public.is_admin());
-create policy "Admin manage contest entries" on public.contest_entries for all using (public.is_admin()) with check (public.is_admin());
+create policy "Users view own entries or admin" on public.contest_entries for select to authenticated using ((select auth.uid()) = user_id or public.is_admin());
+create policy "Users or admin insert contest entries" on public.contest_entries for insert to authenticated with check ((select auth.uid()) = user_id or public.is_admin());
+create policy "Admin update contest entries" on public.contest_entries for update to authenticated using (public.is_admin()) with check (public.is_admin());
+create policy "Admin delete contest entries" on public.contest_entries for delete to authenticated using (public.is_admin());
 
 create policy "Public read hall of fame" on public.hall_of_fame for select using (true);
-create policy "Admin write hall of fame" on public.hall_of_fame for all using (public.is_admin()) with check (public.is_admin());
+create policy "Admin insert hall of fame" on public.hall_of_fame for insert to authenticated with check (public.is_admin());
+create policy "Admin update hall of fame" on public.hall_of_fame for update to authenticated using (public.is_admin()) with check (public.is_admin());
+create policy "Admin delete hall of fame" on public.hall_of_fame for delete to authenticated using (public.is_admin());
 
 create policy "Public read workout templates" on public.workout_templates for select using (active = true or public.is_admin());
-create policy "Admin manage workout templates" on public.workout_templates for all using (public.is_admin()) with check (public.is_admin());
+create policy "Admin insert workout templates" on public.workout_templates for insert to authenticated with check (public.is_admin());
+create policy "Admin update workout templates" on public.workout_templates for update to authenticated using (public.is_admin()) with check (public.is_admin());
+create policy "Admin delete workout templates" on public.workout_templates for delete to authenticated using (public.is_admin());
 
 create or replace function public.set_admin_audit_metadata()
 returns trigger
@@ -365,6 +379,11 @@ for each row execute function public.set_admin_audit_metadata();
 create trigger trg_workout_templates_audit_metadata
 before insert or update on public.workout_templates
 for each row execute function public.set_admin_audit_metadata();
+
+revoke execute on function public.handle_new_user_profile() from public, anon, authenticated;
+revoke execute on function public.prevent_role_escalation() from public, anon, authenticated;
+revoke execute on function public.set_admin_audit_metadata() from public, anon, authenticated;
+revoke execute on function public.validate_contest_entry() from public, anon, authenticated;
 
 -- NOTE: Promote your own account to admin ONCE via Supabase SQL Editor (never in frontend code):
 -- update public.profiles set role = 'admin' where username = 'apex_founder';
