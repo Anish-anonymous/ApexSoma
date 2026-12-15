@@ -1,5 +1,4 @@
 import './styles/main.css';
-import { createIcons, icons } from 'lucide';
 import { escapeHtml, getTodayStr, normalizeUsername, sanitizeImportedState } from './lib/security.js';
 import { calcTargets, kgToLbs, lbsToKg, cmToIn, inToCm, formatHeight } from './lib/macros.js';
 import { computeNeverMissTwiceStreak } from './lib/streak.js';
@@ -21,7 +20,29 @@ import {
   convertCheckinInputs, renderProgress, renderCalendarAndScience,
   renderContests, renderHallOfFame, initProgressView
 } from './views/progress.js';
-import { initAdminView, loadAdminConsole, resetAdminState } from './views/admin.js';
+
+let adminModulePromise = null;
+let adminViewInitialized = false;
+
+async function ensureAdminView() {
+  if (!adminModulePromise) adminModulePromise = import('./views/admin.js');
+  const mod = await adminModulePromise;
+  if (!adminViewInitialized) {
+    mod.initAdminView(ctx);
+    adminViewInitialized = true;
+  }
+  return mod;
+}
+
+async function loadAdminIfAuthorized() {
+  if (!ctx.cloudSession.isAdmin) return;
+  const mod = await ensureAdminView();
+  await mod.loadAdminConsole(ctx);
+}
+
+function resetAdminModuleState() {
+  if (adminModulePromise) void adminModulePromise.then((mod) => mod.resetAdminState());
+}
 
 const STORAGE_KEY = 'apexsoma_prod_state_v1';
 const GUEST_STORAGE_KEY = STORAGE_KEY;
@@ -475,7 +496,6 @@ function renderAll() {
   renderHallOfFame(ctx);
   renderAnnouncement();
   renderAuthAndAdmin();
-  createIcons({ icons });
 }
 
 function mergeMealRows(cloudMeals, localMeals) {
@@ -583,7 +603,7 @@ document.querySelectorAll('[data-tab]').forEach((btn) => {
       if (active) b.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
     });
     trackEvent('tab_viewed', { tab: target }, ctx.cloudSession.user?.id);
-    if (target === 'admin') void loadAdminConsole(ctx);
+    if (target === 'admin') void loadAdminIfAuthorized();
     if (target === 'science') void renderProgress(ctx);
   });
 });
@@ -659,7 +679,6 @@ document.getElementById('daily-habits-grid').addEventListener('click', (e) => {
 initNutritionView(ctx);
 initWorkoutsView(ctx);
 initProgressView(ctx);
-initAdminView(ctx);
 
 // Profile, SOS & Auth Modals
 const profModal = document.getElementById('modal-profile');
@@ -849,7 +868,7 @@ document.getElementById('otp-form').addEventListener('submit', async (e) => {
       await activateCloudSession(await fetchVerifiedSession());
       emailCodeSent = false;
       closeAccessibleModal(authModal);
-      await loadAdminConsole(ctx);
+      await loadAdminIfAuthorized();
       toast('Signed in via verified Email OTP!');
     }
   } catch (err) { toast(err.message); }
@@ -867,7 +886,7 @@ document.getElementById('btn-signout').addEventListener('click', async () => {
     activeStorageKey = GUEST_STORAGE_KEY;
     ctx.state = loadState(GUEST_STORAGE_KEY);
     ctx.myContestEntries = [];
-    resetAdminState();
+    resetAdminModuleState();
     renderAll();
     await loadContests();
     closeAccessibleModal(authModal);
@@ -896,19 +915,19 @@ document.getElementById('btn-install-pwa').addEventListener('click', async () =>
   try {
     if (isCloudConfigured) {
       await activateCloudSession(await fetchVerifiedSession());
-      await loadAdminConsole(ctx);
+      await loadAdminIfAuthorized();
       supabase?.auth.onAuthStateChange(async (event, session) => {
         if (event === 'SIGNED_OUT' && ctx.cloudSession.user) {
           ctx.cloudSession = { user: null, profile: null, isAdmin: false };
           activeStorageKey = GUEST_STORAGE_KEY;
           ctx.state = loadState(GUEST_STORAGE_KEY);
           ctx.myContestEntries = [];
-          resetAdminState();
+          resetAdminModuleState();
           renderAll();
           await loadContests();
         } else if (event === 'SIGNED_IN' && session?.user && session.user.id !== ctx.cloudSession.user?.id) {
           await activateCloudSession(await fetchVerifiedSession());
-          await loadAdminConsole(ctx);
+          await loadAdminIfAuthorized();
         }
       });
     }

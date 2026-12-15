@@ -47,7 +47,14 @@ export async function renderProgress(ctx) {
   if (!canvas) return;
   const renderVersion = ++progressRenderVersion;
   try {
-    if (!chartModulePromise) chartModulePromise = import('chart.js/auto');
+    if (!chartModulePromise) {
+      chartModulePromise = import('chart.js').then(({
+        Chart, LineController, LineElement, PointElement, LinearScale, CategoryScale, Legend, Tooltip
+      }) => {
+        Chart.register(LineController, LineElement, PointElement, LinearScale, CategoryScale, Legend, Tooltip);
+        return { default: Chart };
+      });
+    }
     const { default: Chart } = await chartModulePromise;
     if (renderVersion !== progressRenderVersion || canvas !== document.getElementById('progress-chart')) return;
     const lastWeight = sorted.length ? sorted[sorted.length - 1].weight : state.profile.weight;
