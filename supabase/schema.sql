@@ -108,7 +108,7 @@ create table if not exists public.user_preferences (
   updated_at timestamptz not null default now()
 );
 
--- 2. Calendar Logs (Anti-cheat: server enforces log_date = current_date on insert/update)
+-- 2. Calendar Logs (Anti-cheat: server enforces log_date within 1 day of current_date for timezone safety)
 create table if not exists public.calendar_logs (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
@@ -121,9 +121,10 @@ create table if not exists public.calendar_logs (
 create or replace function public.enforce_today_calendar_log()
 returns trigger
 language plpgsql
+set search_path = ''
 as $$
 begin
-  if new.log_date <> current_date and not public.is_admin() then
+  if abs(new.log_date - current_date) > 1 and not public.is_admin() then
     raise exception 'Only today''s date can be logged to keep streaks & contests fair.';
   end if;
   return new;
