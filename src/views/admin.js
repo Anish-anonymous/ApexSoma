@@ -5,7 +5,7 @@ import {
   updateContestEntryStatus, updateHallOfFameEntry, deleteHallOfFameEntry,
   saveGlobalFood, saveGlobalFoodsBulk, deleteGlobalFood,
   saveWorkoutTemplate, saveWorkoutTemplatesBulk, deleteWorkoutTemplate,
-  saveAnnouncement
+  saveAnnouncement, saveFeatureFlags
 } from '../lib/supabase.js';
 import { WORLD_FOODS, GOAL_WORKOUT_PLANS } from '../data/catalog.js';
 import { renderContests, renderHallOfFame } from './progress.js';
@@ -140,6 +140,22 @@ export function renderAdminConsole() {
       ? analyticsSummary.map(([name, count]) => `<span class="rounded-lg border border-borderc bg-obsidian/60 px-2.5 py-1 text-[11px] text-slate-300"><strong class="text-white">${Number(count)}</strong> ${escapeHtml(name)}</span>`).join('')
       : '<span class="text-[11px] text-slate-400">No usage events recorded in the past 7 days yet.</span>';
   }
+  const scanHealthEl = document.getElementById('admin-scan-health');
+  if (scanHealthEl) {
+    const map = Object.fromEntries(analyticsSummary);
+    const ok = Number(map.meal_scan_ok || 0);
+    const fail = Number(map.meal_scan_failed || 0);
+    const total = ok + fail;
+    scanHealthEl.textContent = total
+      ? `AI Meal Scans (7d): ${ok} succeeded · ${fail} fallback/failed (${Math.round((ok / total) * 100)}% success)`
+      : 'AI Meal Scans (7d): no scans recorded yet.';
+  }
+  const flagsForm = document.getElementById('admin-flags-form');
+  if (flagsForm && adminData.featureFlags) {
+    flagsForm.elements.photoMeals.checked = adminData.featureFlags.photoMeals !== false;
+    flagsForm.elements.aiCamera.checked = adminData.featureFlags.aiCamera !== false;
+    flagsForm.elements.maintenance.checked = Boolean(adminData.featureFlags.maintenance);
+  }
 
   document.getElementById('admin-contests-list').innerHTML = adminData.contests.length ? adminData.contests.map((contest) => `
     <article class="rounded-xl border border-borderc bg-obsidian/60 p-3">
@@ -225,6 +241,45 @@ function isoToScheduleInput(value) {
 }
 
 export function initAdminView(ctx) {
+  const applyAdminSubtab = (selected) => {
+    document.querySelectorAll('#admin-subtabs [data-admin-subtab]').forEach((btn) => {
+      const active = btn.dataset.adminSubtab === selected;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    });
+    document.querySelectorAll('#tab-admin [data-admin-panel]').forEach((panel) => {
+      const show = selected === 'all' || panel.dataset.adminPanel === selected;
+      panel.classList.toggle('hidden', !show);
+    });
+  };
+  document.getElementById('admin-subtabs')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-admin-subtab]');
+    if (!btn) return;
+    applyAdminSubtab(btn.dataset.adminSubtab);
+  });
+  applyAdminSubtab('overview');
+
+  document.getElementById('admin-flags-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!ctx.cloudSession.isAdmin) return;
+    const f = e.currentTarget.elements;
+    const nextFlags = {
+      photoMeals: f.photoMeals.checked,
+      aiCamera: f.aiCamera.checked,
+      maintenance: f.maintenance.checked
+    };
+    if (!window.confirm('Apply these live feature flags for all users?')) return;
+    try {
+      const saved = await saveFeatureFlags(nextFlags);
+      ctx.featureFlags = saved;
+      ctx.renderFeatureFlags?.(saved);
+      await loadAdminConsole(ctx);
+      ctx.toast('Feature flags updated.');
+    } catch (err) {
+      ctx.toast(`Could not save feature flags: ${err instanceof Error ? err.message : 'Unexpected error'}`);
+    }
+  });
+
   const inputs = document.querySelectorAll('#tab-admin .admin-field input[maxlength], #tab-admin .admin-field textarea[maxlength]');
   inputs.forEach((input) => {
     input.dataset.charCounterTarget = 'true';

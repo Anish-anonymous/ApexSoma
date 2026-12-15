@@ -76,8 +76,8 @@ export function renderNutrition(ctx) {
   list.innerHTML = todayMeals.length ? todayMeals.map(({ meal: m, index }) => `
     <span class="inline-flex flex-wrap items-center gap-1.5 rounded-lg border border-borderc bg-surface px-2.5 py-1 text-xs">
       <span>${escapeHtml(m.name)} (${Number(m.kcal)} kcal · P ${Number(m.pro)}g · C ${Number(m.carb)}g · F ${Number(m.fat)}g)</span>
-      <button type="button" data-edit-meal="${index}" class="font-semibold text-skyc">Edit</button>
-      <button type="button" data-rm-meal="${index}" aria-label="Remove ${escapeHtml(m.name)}" class="text-rosec font-bold">&times;</button>
+      <button type="button" data-edit-meal="${index}" class="rounded px-2 py-1 font-semibold text-skyc">Edit</button>
+      <button type="button" data-rm-meal="${index}" aria-label="Remove ${escapeHtml(m.name)}" class="rounded px-2 py-1 text-rosec font-bold">&times;</button>
     </span>
   `).join('') : `<span class="text-slate-400">${escapeHtml(t(state.profile.language, 'no_meals_today'))} ${escapeHtml(t(state.profile.language, cloudSession.user ? 'synced_meals' : 'guest_meals'))}</span>`;
 
@@ -145,6 +145,8 @@ export function initNutritionView(ctx) {
       editingMealIndex = Number(edit.dataset.editMeal);
       const meal = ctx.state.loggedMeals[editingMealIndex];
       if (!meal) return;
+      const hintEl = document.getElementById('meal-edit-hint');
+      if (hintEl) { hintEl.textContent = ''; hintEl.classList.add('hidden'); }
       const form = document.getElementById('meal-edit-form');
       for (const field of ['name', 'kcal', 'pro', 'carb', 'fat']) form.elements[field].value = meal[field] ?? '';
       openAccessibleModal(document.getElementById('modal-meal-edit'), edit);
@@ -176,26 +178,35 @@ export function initNutritionView(ctx) {
 
   document.getElementById('meal-edit-form').addEventListener('submit', (e) => {
     e.preventDefault();
-    if (editingMealIndex === null || !ctx.state.loggedMeals[editingMealIndex]) return;
     const values = new FormData(e.currentTarget);
+    const isNewAiDraft = editingMealIndex === -1;
+    const targetDate = isNewAiDraft ? getTodayStr() : ctx.state.loggedMeals[editingMealIndex]?.date;
+    if (!isNewAiDraft && (editingMealIndex === null || !ctx.state.loggedMeals[editingMealIndex])) return;
     const parsed = normalizeMealEntry({
       name: values.get('name'),
       kcal: values.get('kcal'),
       pro: values.get('pro'),
       carb: values.get('carb'),
       fat: values.get('fat')
-    }, ctx.state.loggedMeals[editingMealIndex].date);
+    }, targetDate);
     if (!parsed) {
       ctx.toast('Enter a meal name and valid nutrition values within the displayed limits.');
       return;
     }
-    ctx.state.loggedMeals[editingMealIndex] = { ...ctx.state.loggedMeals[editingMealIndex], ...parsed };
+    if (isNewAiDraft) {
+      ctx.state.loggedMeals.push(parsed);
+      trackEvent('meal_logged', { source: 'photo_scan' }, ctx.cloudSession.user?.id);
+    } else {
+      ctx.state.loggedMeals[editingMealIndex] = { ...ctx.state.loggedMeals[editingMealIndex], ...parsed };
+    }
     editingMealIndex = null;
+    const hintEl = document.getElementById('meal-edit-hint');
+    if (hintEl) { hintEl.textContent = ''; hintEl.classList.add('hidden'); }
     ctx.saveState();
     ctx.renderDashboard();
     renderNutrition(ctx);
     closeAccessibleModal(document.getElementById('modal-meal-edit'));
-    ctx.toast('Meal updated.');
+    ctx.toast(isNewAiDraft ? `Logged ${parsed.name}.` : 'Meal updated.');
   });
 
   document.getElementById('btn-meal-edit-close').addEventListener('click', () => {
@@ -233,6 +244,11 @@ export function initNutritionView(ctx) {
     const file = e.target.files?.[0];
     if (!file) return;
     const statusEl = document.getElementById('photo-scan-status');
+    if (ctx.featureFlags && ctx.featureFlags.photoMeals === false) {
+      statusEl.textContent = t(ctx.state.profile.language, 'feature_disabled_scan');
+      e.target.value = '';
+      return;
+    }
     if (file.size > 10 * 1024 * 1024) {
       statusEl.textContent = 'Photo is too large (10 MB maximum). Choose a smaller image.';
       e.target.value = '';
@@ -249,17 +265,25 @@ export function initNutritionView(ctx) {
           name: 'Estimated Meal', kcal: 0, pro: 0, carb: 0, fat: 0, date: getTodayStr()
         };
         const conf = ['low', 'medium', 'high'].includes(res.estimate.confidence) ? res.estimate.confidence : 'medium';
-        statusEl.textContent = `AI Estimate (${conf}): ${est.name} — ${est.kcal} kcal, ${est.pro}g P`;
-        ctx.state.loggedMeals.push(est);
-        ctx.saveState();
-        ctx.renderDashboard();
-        renderNutrition(ctx);
-        trackEvent('photo_scan_used', { confidence: conf }, ctx.cloudSession.user?.id);
+        const portionNote = String(res.estimate.portion_note || '').trim();
+        statusEl.textContent = `AI Estimate (${conf}): ${est.name} — ${est.kcal} kcal, ${est.pro}g P${portionNote ? ` (${portionNote})` : ''}`;
+        editingMealIndex = -1;
+        const form = document.getElementById('meal-edit-form');
+        for (const field of ['name', 'kcal', 'pro', 'carb', 'fat']) form.elements[field].value = est[field] ?? '';
+        const hintEl = document.getElementById('meal-edit-hint');
+        if (hintEl) {
+          hintEl.textContent = `${t(ctx.state.profile.language, 'meal_scan_review')} (${conf})${portionNote ? ` · ${portionNote}` : ''}`;
+          hintEl.classList.remove('hidden');
+        }
+        openAccessibleModal(document.getElementById('modal-meal-edit'), document.getElementById('food-photo-input').parentElement);
+        trackEvent('meal_scan_ok', { confidence: conf }, ctx.cloudSession.user?.id);
       } else {
         statusEl.textContent = res.message;
+        trackEvent('meal_scan_failed', { reason: 'manual_fallback' }, ctx.cloudSession.user?.id);
       }
     } catch (err) {
       statusEl.textContent = `Photo scan failed: ${err instanceof Error ? err.message : 'Unexpected error'}`;
+      trackEvent('meal_scan_failed', { reason: 'exception' }, ctx.cloudSession.user?.id);
     } finally {
       e.target.value = '';
     }
