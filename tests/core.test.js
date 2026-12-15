@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { escapeHtml, normalizeUsername, sanitizeImportedState } from '../src/lib/security.js';
 import { calcTargets, kgToLbs, lbsToKg } from '../src/lib/macros.js';
 import { computeNeverMissTwiceStreak } from '../src/lib/streak.js';
+import { evaluatePoseRep } from '../src/lib/pose.js';
+import { TRANSLATIONS } from '../src/i18n/translations.js';
 import { GOAL_WORKOUT_PLANS } from '../src/data/catalog.js';
 
 const BASE_DEFAULT = {
@@ -147,6 +149,33 @@ describe('Workout plans', () => {
       for (const day of plan) {
         expect(day.gym.length).toBeGreaterThan(0);
         expect(day.home.length).toBeGreaterThan(0);
+      }
+    }
+  });
+});
+
+describe('Pose landmark visibility & i18n coverage', () => {
+  it('ignores low-visibility landmarks in evaluatePoseRep', () => {
+    const lowVis = Array.from({ length: 30 }, () => ({ x: 0.5, y: 0.5, visibility: 0.2 }));
+    expect(evaluatePoseRep(lowVis, 'squats')).toBeNull();
+    expect(evaluatePoseRep(lowVis, 'upper')).toBeNull();
+
+    const goodSq = Array.from({ length: 30 }, () => ({ x: 0.5, y: 0.5, visibility: 0.9 }));
+    goodSq[23] = { x: 0, y: 1, visibility: 0.9 };
+    goodSq[25] = { x: 0, y: 0, visibility: 0.9 };
+    goodSq[27] = { x: 0, y: -1, visibility: 0.9 };
+    expect(evaluatePoseRep(goodSq, 'squats')?.isUp).toBe(true);
+  });
+
+  it('includes essential mobile UI translations for every supported locale', () => {
+    const requiredKeys = [
+      'nav_dashboard', 'nav_nutrition', 'nav_workouts', 'nav_progress',
+      'sync_copy', 'sync_copy_signed_in', 'calories', 'protein', 'carbs', 'fats',
+      'daily_anchors', 'nutrition_title', 'workouts_title', 'settings_title', 'save'
+    ];
+    for (const [locale, dict] of Object.entries(TRANSLATIONS)) {
+      for (const key of requiredKeys) {
+        expect(dict[key], `${locale} missing ${key}`).toBeTruthy();
       }
     }
   });

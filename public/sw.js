@@ -1,4 +1,4 @@
-const CACHE_NAME = 'apexsoma-v2';
+const CACHE_NAME = 'apexsoma-v3';
 const appAsset = (path) => new URL(path, self.registration.scope).href;
 const CORE_ASSETS = [
   appAsset('./'),
@@ -63,7 +63,14 @@ self.addEventListener('fetch', (event) => {
 });
 
 self.addEventListener('push', (event) => {
-  const data = event.data ? event.data.json() : { title: 'ApexSoma', body: 'Time for your daily anchor!' };
+  let data = { title: 'ApexSoma', body: 'Time for your daily anchor!' };
+  if (event.data) {
+    try {
+      data = event.data.json();
+    } catch (_) {
+      data = { title: 'ApexSoma', body: event.data.text() || 'Time for your daily anchor!' };
+    }
+  }
   event.waitUntil(
     self.registration.showNotification(data.title || 'ApexSoma', {
       body: data.body || '',

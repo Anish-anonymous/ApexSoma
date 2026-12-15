@@ -4,27 +4,40 @@
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.46.1';
 
-const CORS_HEADERS = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS'
-};
+const ALLOWED_ORIGINS = new Set([
+  'https://anish-anonymous.github.io',
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+  ...(Deno.env.get('ALLOWED_ORIGIN') ? [Deno.env.get('ALLOWED_ORIGIN')!] : [])
+]);
+
+function getCorsHeaders(req: Request) {
+  const origin = req.headers.get('Origin') || '';
+  const allowedOrigin = ALLOWED_ORIGINS.has(origin) ? origin : 'https://anish-anonymous.github.io';
+  return {
+    'Access-Control-Allow-Origin': allowedOrigin,
+    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Vary': 'Origin'
+  };
+}
 
 // Simple per-instance rate limit (pair with Upstash/DB table at scale)
 const RATE_LIMIT = new Map<string, { count: number; resetAt: number }>();
 const MAX_SCANS_PER_HOUR = 15;
 
 Deno.serve(async (req: Request) => {
-  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS_HEADERS });
+  const corsHeaders = getCorsHeaders(req);
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   if (req.method !== 'POST') {
-    return new Response(JSON.stringify({ error: 'Method not allowed' }), { status: 405, headers: CORS_HEADERS });
+    return new Response(JSON.stringify({ error: 'Method not allowed' }), { status: 405, headers: corsHeaders });
   }
 
   try {
     // 1. Verify Supabase JWT
     const authHeader = req.headers.get('Authorization');
     if (!authHeader) {
-      return new Response(JSON.stringify({ error: 'Authentication required' }), { status: 401, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ error: 'Authentication required' }), { status: 401, headers: corsHeaders });
     }
     const supabase = createClient(
       Deno.env.get('SUPABASE_URL') ?? '',
@@ -33,7 +46,7 @@ Deno.serve(async (req: Request) => {
     );
     const { data: { user }, error: authErr } = await supabase.auth.getUser();
     if (authErr || !user) {
-      return new Response(JSON.stringify({ error: 'Invalid session' }), { status: 401, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ error: 'Invalid session' }), { status: 401, headers: corsHeaders });
     }
 
     // 2. Rate Limit per User
@@ -41,27 +54,30 @@ Deno.serve(async (req: Request) => {
     const bucket = RATE_LIMIT.get(user.id) ?? { count: 0, resetAt: now + 3600_000 };
     if (now > bucket.resetAt) { bucket.count = 0; bucket.resetAt = now + 3600_000; }
     if (bucket.count >= MAX_SCANS_PER_HOUR) {
-      return new Response(JSON.stringify({ error: 'Hourly scan limit reached. Try again later.' }), { status: 429, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ error: 'Hourly scan limit reached. Try again later.' }), { status: 429, headers: corsHeaders });
     }
     bucket.count++;
     RATE_LIMIT.set(user.id, bucket);
 
     // 3. Validate base64 JPEG payload (EXIF already stripped client-side)
     const { imageBase64 } = await req.json();
-    if (!imageBase64 || typeof imageBase64 !== 'string' || imageBase64.length > 1_500_000) {
-      return new Response(JSON.stringify({ error: 'Invalid or oversized image' }), { status: 400, headers: CORS_HEADERS });
+    if (!imageBase64 || typeof imageBase64 !== 'string' || imageBase64.length > 1_500_000 || !/^[A-Za-z0-9+/=]+$/.test(imageBase64)) {
+      return new Response(JSON.stringify({ error: 'Invalid or oversized image' }), { status: 400, headers: corsHeaders });
     }
 
     const geminiKey = Deno.env.get('GEMINI_API_KEY');
     if (!geminiKey) {
-      return new Response(JSON.stringify({ error: 'Vision API key not configured on server' }), { status: 503, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ error: 'Vision API key not configured on server' }), { status: 503, headers: corsHeaders });
     }
 
     const resp = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${geminiKey}`,
+      'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent',
       {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': geminiKey
+        },
         body: JSON.stringify({
           contents: [{
             parts: [
@@ -77,7 +93,7 @@ Deno.serve(async (req: Request) => {
     const rawText = payload?.candidates?.[0]?.content?.parts?.[0]?.text ?? '';
     const jsonMatch = rawText.match(/\{[\s\S]*\}/);
     if (!jsonMatch) {
-      return new Response(JSON.stringify({ error: 'Could not parse meal estimate' }), { status: 422, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ error: 'Could not parse meal estimate' }), { status: 422, headers: corsHeaders });
     }
 
     const parsed = JSON.parse(jsonMatch[0]);
@@ -87,9 +103,9 @@ Deno.serve(async (req: Request) => {
       pro: Math.max(0, Math.min(250, Math.round(Number(parsed.pro) || 0))),
       carb: Math.max(0, Math.min(400, Math.round(Number(parsed.carb) || 0))),
       fat: Math.max(0, Math.min(200, Math.round(Number(parsed.fat) || 0))),
-      confidence: parsed.confidence || 'medium'
-    }), { status: 200, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' } });
+      confidence: ['low', 'medium', 'high'].includes(parsed.confidence) ? parsed.confidence : 'medium'
+    }), { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
   } catch (err) {
-    return new Response(JSON.stringify({ error: 'Scan failed', detail: String(err) }), { status: 500, headers: CORS_HEADERS });
+    return new Response(JSON.stringify({ error: 'Scan failed', detail: String(err) }), { status: 500, headers: corsHeaders });
   }
 });
