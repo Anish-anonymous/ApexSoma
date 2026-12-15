@@ -71,32 +71,58 @@ Deno.serve(async (req: Request) => {
     }
 
     const resp = await fetch(
-      'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent',
+      'https://generativelanguage.googleapis.com/v1/interactions',
       {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'x-goog-api-key': geminiKey
+          'x-goog-api-key': geminiKey,
+          'Api-Revision': '2026-05-20'
         },
         body: JSON.stringify({
-          contents: [{
-            parts: [
-              { text: 'Estimate the food in this photo. Return ONLY strict JSON: {"name": string, "kcal": number, "pro": number, "carb": number, "fat": number, "confidence": "low"|"medium"|"high"}' },
-              { inline_data: { mime_type: 'image/jpeg', data: imageBase64 } }
-            ]
-          }]
+          model: 'gemini-3.5-flash-lite',
+          store: false,
+          input: [
+            { type: 'image', mime_type: 'image/jpeg', data: imageBase64 },
+            {
+              type: 'text',
+              text: 'Estimate the food and portion visible in this photo. Return realistic calories, protein, carbs, fat (grams), and a brief portion_note (e.g. "1 medium bowl, ~250g").'
+            }
+          ],
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema: {
+              type: 'object',
+              properties: {
+                name: { type: 'string' },
+                portion_note: { type: 'string' },
+                kcal: { type: 'integer' },
+                pro: { type: 'integer' },
+                carb: { type: 'integer' },
+                fat: { type: 'integer' },
+                confidence: { type: 'string', enum: ['low', 'medium', 'high'] }
+              },
+              required: ['name', 'portion_note', 'kcal', 'pro', 'carb', 'fat', 'confidence']
+            }
+          }
         })
       }
     );
 
     if (!resp.ok) {
       const errText = await resp.text().catch(() => '');
-      console.error('Gemini API error:', resp.status, errText.slice(0, 300));
+      console.error('Gemini Interactions API error:', resp.status, errText.slice(0, 300));
       return new Response(JSON.stringify({ error: 'Meal vision service temporarily unavailable.' }), { status: 502, headers: corsHeaders });
     }
 
     const payload = await resp.json();
-    const rawText = payload?.candidates?.[0]?.content?.parts?.[0]?.text ?? '';
+    const modelTexts = (Array.isArray(payload?.steps) ? payload.steps : [])
+      .filter((step: { type?: string }) => step?.type === 'model_output')
+      .flatMap((step: { content?: Array<{ type?: string; text?: string }> }) => step?.content || [])
+      .filter((part: { type?: string; text?: string }) => part?.type === 'text' && typeof part.text === 'string')
+      .map((part: { text: string }) => part.text);
+    const rawText = modelTexts.join('\n').trim();
     const jsonMatch = rawText.match(/\{[\s\S]*\}/);
     if (!jsonMatch) {
       return new Response(JSON.stringify({ error: 'Could not parse meal estimate' }), { status: 422, headers: corsHeaders });
@@ -105,6 +131,7 @@ Deno.serve(async (req: Request) => {
     const parsed = JSON.parse(jsonMatch[0]);
     return new Response(JSON.stringify({
       name: String(parsed.name || 'Estimated Meal').slice(0, 80),
+      portion_note: String(parsed.portion_note || '').slice(0, 100),
       kcal: Math.max(0, Math.min(3500, Math.round(Number(parsed.kcal) || 0))),
       pro: Math.max(0, Math.min(250, Math.round(Number(parsed.pro) || 0))),
       carb: Math.max(0, Math.min(400, Math.round(Number(parsed.carb) || 0))),

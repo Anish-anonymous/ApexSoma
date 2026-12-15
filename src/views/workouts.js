@@ -235,6 +235,10 @@ export function initWorkoutsView(ctx) {
     const video = document.getElementById('tracker-video');
 
     if (trackerMode === 'camera') {
+      if (ctx.featureFlags && ctx.featureFlags.aiCamera === false) {
+        statusEl.textContent = t(ctx.state.profile.language, 'feature_disabled_camera');
+        return;
+      }
       statusEl.textContent = 'Loading MediaPipe Pose...';
       try {
         const landmarker = await initPoseLandmarker();

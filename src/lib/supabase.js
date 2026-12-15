@@ -42,6 +42,10 @@ export async function signOutCloud() {
   if (error) throw error;
 }
 
+/**
+ * Fetches the authenticated user's profile & server-managed role ('user' | 'admin').
+ * Admin status is NEVER read from localStorage or hardcoded emails.
+ */
 export async function fetchVerifiedSession() {
   if (!supabase) return { user: null, profile: null, isAdmin: false };
   const { data: { session }, error: sessionError } = await supabase.auth.getSession();
@@ -349,6 +353,29 @@ export async function fetchAnnouncement() {
   return data?.value || { enabled: false, text: '' };
 }
 
+export async function fetchFeatureFlags() {
+  const defaults = { aiCamera: true, photoMeals: true, maintenance: false };
+  if (!supabase) return defaults;
+  const { data, error } = await supabase.from('app_config').select('value').eq('key', 'feature_flags').maybeSingle();
+  if (error) throw error;
+  return { ...defaults, ...(data?.value || {}) };
+}
+
+export async function saveFeatureFlags(flags) {
+  if (!supabase) throw new Error('Supabase is not configured.');
+  const clean = {
+    aiCamera: Boolean(flags?.aiCamera),
+    photoMeals: Boolean(flags?.photoMeals),
+    maintenance: Boolean(flags?.maintenance)
+  };
+  const { error } = await supabase.from('app_config').upsert({
+    key: 'feature_flags',
+    value: clean
+  }, { onConflict: 'key' });
+  if (error) throw error;
+  return clean;
+}
+
 export async function fetchUserContestEntries(userId) {
   if (!supabase) return [];
   const { data, error } = await supabase
@@ -375,7 +402,7 @@ export async function fetchAdminData() {
   if (!await fetchAdminManagementReady()) {
     throw new Error('Apply the admin_management migration before using the expanded admin console.');
   }
-  const [contests, entries, recognitions, foods, templates, announcementResult] = await Promise.all([
+  const [contests, entries, recognitions, foods, templates, announcementResult, flagsResult] = await Promise.all([
     fetchAllRows(supabase.from('contests')
       .select('id, title, reward, description, active, starts_at, ends_at, created_at, updated_at, updated_by')
       .order('created_at', { ascending: false })),
@@ -385,7 +412,8 @@ export async function fetchAdminData() {
     fetchHallOfFame(),
     fetchAdminGlobalFoods(),
     fetchWorkoutTemplates(),
-    supabase.from('app_config').select('value').eq('key', 'announcement').maybeSingle()
+    supabase.from('app_config').select('value').eq('key', 'announcement').maybeSingle(),
+    supabase.from('app_config').select('value').eq('key', 'feature_flags').maybeSingle()
   ]);
   const actorIds = [...new Set([
     ...contests.map((contest) => contest.updated_by),
@@ -405,7 +433,8 @@ export async function fetchAdminData() {
     foods,
     templates,
     actors: Object.fromEntries(actors.map((actor) => [actor.id, actor.username])),
-    announcement: assertCloudResult(announcementResult)?.value || { enabled: false, text: '' }
+    announcement: assertCloudResult(announcementResult)?.value || { enabled: false, text: '' },
+    featureFlags: { aiCamera: true, photoMeals: true, maintenance: false, ...(assertCloudResult(flagsResult)?.value || {}) }
   };
 }
 
@@ -489,5 +518,5 @@ export async function fetchRecentAnalyticsSummary() {
   }
   return Object.entries(counts)
     .sort((a, b) => b[1] - a[1])
-    .slice(0, 6);
+    .slice(0, 8);
 }
