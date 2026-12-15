@@ -279,8 +279,14 @@ export async function saveGlobalFood(food) {
 
 export async function saveGlobalFoodsBulk(foods) {
   if (!supabase) throw new Error('Supabase is not configured.');
-  for (let start = 0; start < foods.length; start += 100) {
-    const { error } = await supabase.from('global_foods').upsert(foods.slice(start, start + 100));
+  const existing = foods.filter((food) => Boolean(food.id));
+  const created = foods.filter((food) => !food.id);
+  for (let start = 0; start < existing.length; start += 100) {
+    const { error } = await supabase.from('global_foods').upsert(existing.slice(start, start + 100), { onConflict: 'id' });
+    if (error) throw error;
+  }
+  for (let start = 0; start < created.length; start += 100) {
+    const { error } = await supabase.from('global_foods').insert(created.slice(start, start + 100));
     if (error) throw error;
   }
 }

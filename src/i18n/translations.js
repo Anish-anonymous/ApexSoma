@@ -9,6 +9,7 @@ export const TRANSLATIONS = {
     btn_open_workout: 'Open Workout Session', btn_mark_done: 'Mark Done',
     mode_training: 'Training Day', mode_rest: 'Rest Day',
     sync_copy: 'Your data stays on this device unless you sign in to sync across devices.',
+    sync_copy_signed_in: 'Synced to your account across devices.',
     calories: 'Calories', protein: 'Protein', carbs: 'Smart Carbs', fats: 'Healthy Fats',
     daily_anchors: 'Daily anchors', anchors_hint: 'Small, flexible actions. Skip or change any that do not suit you.',
     habit_water: 'Hydration check', habit_movement: 'Movement break', habit_protein: 'Include protein with a meal', habit_recovery: 'Make time for recovery',
@@ -81,7 +82,14 @@ export const TRANSLATIONS = {
     mode_training: 'ट्रेनिंग दिन', mode_rest: 'आराम का दिन',
     cal_title: 'ट्रेनिंग और रिकवरी कैलेंडर',
     cal_hint: 'आज का दिन जिम, होम या आराम के रूप में लॉग करें। लगातार 2 दिन चूकने पर स्ट्रीक रीसेट होगी।',
-    footer_disclaimer: 'केवल सामान्य फिटनेस मार्गदर्शन के लिए; चिकित्सीय सलाह नहीं। न्यूनतम आयु 16+।'
+    footer_disclaimer: 'केवल सामान्य फिटनेस मार्गदर्शन के लिए; चिकित्सीय सलाह नहीं। न्यूनतम आयु 16+।',
+    sync_copy: 'जब तक आप साइन इन न करें, आपका डेटा इसी डिवाइस पर रहता है।',
+    sync_copy_signed_in: 'आपका डेटा आपके खाते से सिंक हो रहा है।',
+    calories: 'कैलोरी', protein: 'प्रोटीन', carbs: 'कार्ब्स', fats: 'हेल्दी फैट्स',
+    daily_anchors: 'दैनिक आदतें', adaptive_day: 'एडेप्टिव दिन',
+    nutrition_title: 'पोषण', workouts_title: 'वर्कआउट', settings_title: 'ApexSoma सेटिंग्स',
+    save: 'सेव करें', toggle_theme: 'थीम बदलें', test_alert: 'अलर्ट टेस्ट करें',
+    sign_out: 'साइन आउट', weekly_checkin: 'साप्ताहिक चेक-इन', progress_view: '12-सप्ताह प्रगति'
   },
   es: {
     rtl: false,
@@ -96,6 +104,7 @@ export const TRANSLATIONS = {
     cal_hint: 'Registra hoy como Gym, Casa o Descanso. Faltar 2 días seguidos reinicia la racha.',
     footer_disclaimer: 'Solo guía informativa de fitness; no es consejo médico. Edad mínima 16+.',
     sync_copy: 'Tus datos permanecen en este dispositivo a menos que inicies sesión para sincronizarlos.',
+    sync_copy_signed_in: 'Sincronizado con tu cuenta entre dispositivos.',
     calories: 'Calorías', protein: 'Proteína', carbs: 'Carbohidratos', fats: 'Grasas saludables',
     daily_anchors: 'Hábitos diarios', anchors_hint: 'Acciones pequeñas y flexibles. Omite o cambia las que no te convengan.',
     habit_water: 'Revisar hidratación', habit_movement: 'Pausa para moverte', habit_protein: 'Incluir proteína en una comida', habit_recovery: 'Dedicar tiempo a recuperarte',
@@ -165,7 +174,14 @@ export const TRANSLATIONS = {
     mode_training: "Jour d'Entraînement", mode_rest: 'Jour de Repos',
     cal_title: 'Calendrier Entraînement & Repos',
     cal_hint: "Enregistrez aujourd'hui (Salle, Maison ou Repos). 2 jours manqués d'affilée réinitialisent la série.",
-    footer_disclaimer: 'Informations fitness uniquement ; pas un avis médical. Âge minimum 16 ans.'
+    footer_disclaimer: 'Informations fitness uniquement ; pas un avis médical. Âge minimum 16 ans.',
+    sync_copy: 'Vos données restent sur cet appareil sauf si vous vous connectez pour synchroniser.',
+    sync_copy_signed_in: 'Synchronisé avec votre compte sur tous vos appareils.',
+    calories: 'Calories', protein: 'Protéines', carbs: 'Glucides', fats: 'Lipides',
+    daily_anchors: 'Repères quotidiens', adaptive_day: 'Journée adaptative',
+    nutrition_title: 'Nutrition', workouts_title: 'Séances', settings_title: 'Personnaliser ApexSoma',
+    save: 'Enregistrer', toggle_theme: 'Changer le thème', test_alert: 'Tester l’alerte',
+    sign_out: 'Déconnexion', weekly_checkin: 'Bilan hebdomadaire', progress_view: 'Vue sur 12 semaines'
   },
   de: {
     rtl: false,
@@ -178,7 +194,14 @@ export const TRANSLATIONS = {
     mode_training: 'Trainingstag', mode_rest: 'Ruhetag',
     cal_title: 'Trainings- & Erholungskalender',
     cal_hint: 'Logge heute als Studio, Zuhause oder Ruhe. 2 verpasste Tage in Folge setzen die Serie zurück.',
-    footer_disclaimer: 'Nur allgemeine Fitness-Infos; keine medizinische Beratung. Mindestalter 16+.'
+    footer_disclaimer: 'Nur allgemeine Fitness-Infos; keine medizinische Beratung. Mindestalter 16+.',
+    sync_copy: 'Deine Daten bleiben auf diesem Gerät, bis du dich zur Synchronisierung anmeldest.',
+    sync_copy_signed_in: 'Mit deinem Konto geräteübergreifend synchronisiert.',
+    calories: 'Kalorien', protein: 'Protein', carbs: 'Kohlenhydrate', fats: 'Fette',
+    daily_anchors: 'Tägliche Anker', adaptive_day: 'Adaptiver Tag',
+    nutrition_title: 'Ernährung', workouts_title: 'Training', settings_title: 'ApexSoma anpassen',
+    save: 'Speichern', toggle_theme: 'Design wechseln', test_alert: 'Hinweis testen',
+    sign_out: 'Abmelden', weekly_checkin: 'Wöchentlicher Check-in', progress_view: '12-Wochen-Ansicht'
   },
   ar: {
     rtl: true,
@@ -191,7 +214,14 @@ export const TRANSLATIONS = {
     mode_training: 'يوم تمرين', mode_rest: 'يوم راحة',
     cal_title: 'تقويم التمرين والراحة',
     cal_hint: 'سجّل اليوم (نادي أو منزل أو راحة). تفويت يومين متتاليين يعيد ضبط السلسلة.',
-    footer_disclaimer: 'لأغراض اللياقة المعلوماتية فقط؛ ليس نصيحة طبية. الحد الأدنى للعمر 16+.'
+    footer_disclaimer: 'لأغراض اللياقة المعلوماتية فقط؛ ليس نصيحة طبية. الحد الأدنى للعمر 16+.',
+    sync_copy: 'تبقى بياناتك على هذا الجهاز ما لم تسجل الدخول للمزامنة بين الأجهزة.',
+    sync_copy_signed_in: 'تتم مزامنة بياناتك مع حسابك عبر الأجهزة.',
+    calories: 'السعرات', protein: 'البروتين', carbs: 'الكربوهيدرات', fats: 'الدهون الصحية',
+    daily_anchors: 'عادات يومية', adaptive_day: 'يوم متكيف',
+    nutrition_title: 'التغذية', workouts_title: 'التمارين', settings_title: 'تخصيص ApexSoma',
+    save: 'حفظ', toggle_theme: 'تبديل المظهر', test_alert: 'اختبار التنبيه',
+    sign_out: 'تسجيل الخروج', weekly_checkin: 'المتابعة الأسبوعية', progress_view: 'تقدم 12 أسبوعاً'
   }
 };
 

@@ -34,7 +34,7 @@ npm run build
 3. Push to `main` or run **Actions → Build and deploy to GitHub Pages → Run workflow**. The workflow tests and builds the site with the repository subpath configured automatically.
 
 ## Supabase Setup
-1. In Supabase, paste `supabase/schema.sql` into the SQL Editor and run it once. For an existing installation, apply the migrations in `supabase/migrations/` in filename order. The `20261214213653_admin_management.sql` migration adds scheduled challenge fields, entry statuses, admin audit metadata, and the workout template table; the expanded Admin Console requires this migration. Enable **Google OAuth** and **Email OTP** under Authentication → Providers if those sign-in methods are required.
+1. In Supabase, paste `supabase/schema.sql` into the SQL Editor and run it once. For an existing installation, apply the migrations in `supabase/migrations/` in filename order. The `20261217000000_admin_management.sql` migration adds scheduled challenge fields, entry statuses, admin audit metadata, and the workout template table; the expanded Admin Console requires this migration. Enable **Google OAuth** and **Email OTP** under Authentication → Providers if those sign-in methods are required.
 2. Set the Supabase Auth **Site URL** to `https://OWNER.github.io/REPOSITORY/` and add that URL to the redirect URL allowlist. Keep a localhost redirect pattern such as `http://localhost:5173/**` for local development.
 3. **Promote Yourself to Admin (Server-Side Only):** After signing up once (the profile trigger creates the profile), run:
    ```sql

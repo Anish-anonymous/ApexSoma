@@ -4,7 +4,7 @@ import { escapeHtml, getTodayStr, normalizeUsername, sanitizeImportedState } fro
 import { calcTargets, kgToLbs, lbsToKg, cmToIn, inToCm, formatHeight } from './lib/macros.js';
 import { computeNeverMissTwiceStreak } from './lib/streak.js';
 import {
-  isCloudConfigured, signInWithGoogleOAuth, sendEmailOtp, verifyEmailOtp, signOutCloud,
+  isCloudConfigured, supabase, signInWithGoogleOAuth, sendEmailOtp, verifyEmailOtp, signOutCloud,
   fetchVerifiedSession, loadCloudState, saveCloudState, fetchActiveContests,
   fetchAnnouncement, fetchUserContestEntries, submitContestEntry, fetchAdminData,
   fetchHallOfFame, addHallOfFameEntry,
@@ -161,6 +161,7 @@ function saveState() {
     if (localStorage.getItem(`${accountStorageKey}:pending`) === revision) {
       localStorage.removeItem(`${accountStorageKey}:pending`);
     }
+    return true;
   }).catch((err) => {
     toast(`Cloud sync failed: ${err instanceof Error ? err.message : 'Unexpected error'}`);
     return false;
@@ -329,16 +330,23 @@ function sanitizeWorkoutExercise(exercise) {
 }
 
 function applyWorkoutTemplates(templates) {
-  const updatedPlans = { ...GOAL_WORKOUT_PLANS };
+  const updatedPlans = Object.fromEntries(
+    Object.entries(GOAL_WORKOUT_PLANS).map(([goal, days]) => [goal, [...days]])
+  );
   for (const template of templates) {
-    if (!template.active || !Object.hasOwn(GOAL_WORKOUT_PLANS, template.goal)
+    if (!Object.hasOwn(GOAL_WORKOUT_PLANS, template.goal)
         || !Number.isInteger(template.day_index) || template.day_index < 0 || template.day_index > 30) continue;
+    const days = [...(updatedPlans[template.goal] || [])];
+    if (!template.active) {
+      days[template.day_index] = null;
+      updatedPlans[template.goal] = days;
+      continue;
+    }
     if (!Array.isArray(template.gym_exercises) || !Array.isArray(template.home_exercises)) {
       throw new Error(`Workout template "${template.title}" has invalid exercise lists.`);
     }
     const gym = template.gym_exercises.map(sanitizeWorkoutExercise);
     const home = template.home_exercises.map(sanitizeWorkoutExercise);
-    const days = [...(updatedPlans[template.goal] || [])];
     days[template.day_index] = {
       day: `Day ${template.day_index + 1}`,
       title: String(template.title || '').slice(0, 100),
@@ -348,6 +356,9 @@ function applyWorkoutTemplates(templates) {
     };
     updatedPlans[template.goal] = days;
   }
+  for (const goal of Object.keys(updatedPlans)) {
+    updatedPlans[goal] = updatedPlans[goal].filter(Boolean);
+  }
   workoutPlans = updatedPlans;
 }
 
@@ -355,19 +366,21 @@ async function loadRemoteCatalogs() {
   if (!isCloudConfigured) return;
   try {
     const foods = await fetchGlobalFoods();
-    if (foods.length) {
-      globalFoods = foods.map((food) => ({
-        id: food.id,
-        name: food.name,
-        cuisine: food.cuisine,
-        kcal: Number(food.kcal),
-        pro: Number(food.protein_g),
-        carb: Number(food.carbs_g),
-        fat: Number(food.fat_g)
-      }));
-    }
+    globalFoods = foods.length
+      ? foods.map((food) => ({
+          id: food.id,
+          name: food.name,
+          cuisine: food.cuisine,
+          kcal: Number(food.kcal),
+          pro: Number(food.protein_g),
+          carb: Number(food.carbs_g),
+          fat: Number(food.fat_g)
+        }))
+      : WORLD_FOODS;
     if (await fetchAdminManagementReady()) {
-      applyWorkoutTemplates(await fetchWorkoutTemplates());
+      const templates = await fetchWorkoutTemplates();
+      if (templates.length) applyWorkoutTemplates(templates);
+      else workoutPlans = GOAL_WORKOUT_PLANS;
     }
     renderNutrition();
     renderWorkouts();
@@ -427,15 +440,17 @@ function renderNutrition() {
   }
 }
 
-function getExercisePresentation(exercise, substituted) {
+function getExercisePresentation(exercise, substituted, homeList = []) {
   if (!substituted || !exercise.homeSub) {
     return { name: exercise.name, note: exercise.note, sets: exercise.sets };
   }
   const match = exercise.homeSub.match(/^(.+?)\s*\(([^()]*)\)\s*$/);
+  const subName = (match ? match[1] : exercise.homeSub).trim();
+  const matchedHome = homeList.find((item) => item.name.trim().toLowerCase() === subName.toLowerCase());
   return {
-    name: match ? match[1] : exercise.homeSub,
-    note: exercise.homeNote || 'Use a stable setup and controlled movement.',
-    sets: exercise.homeSets || (match ? match[2] : exercise.sets)
+    name: subName,
+    note: exercise.homeNote || matchedHome?.note || 'Use a stable setup and controlled movement.',
+    sets: exercise.homeSets || (match ? match[2] : matchedHome?.sets || exercise.sets)
   };
 }
 
@@ -445,6 +460,14 @@ function isDurationExercise(exercise, sets) {
 
 function renderWorkouts() {
   const plan = workoutPlans[state.workoutGoal] || workoutPlans.recomp;
+  if (!plan.length) {
+    document.getElementById('workout-day-selector').innerHTML = '';
+    document.getElementById('active-workout-title').textContent = 'Workout';
+    document.getElementById('active-workout-focus').textContent = 'No active workout days are configured for this goal.';
+    document.getElementById('exercise-list').innerHTML = '<p class="text-xs text-slate-400">No active workout days are available right now.</p>';
+    document.getElementById('workout-completion-text').textContent = t(state.profile.language, 'exercise_completion', { done: 0, total: 0 });
+    return;
+  }
   if (!plan[state.activeWorkoutDay]) state.activeWorkoutDay = 0;
   const day = plan[state.activeWorkoutDay] || plan[0];
   const isGym = state.workoutEnv === 'gym' && state.profile.trainingPref !== 'home_only';
@@ -461,7 +484,7 @@ function renderWorkouts() {
   document.getElementById('exercise-list').innerHTML = list.map((ex) => {
     const done = Boolean(state.completedExercises[ex.id]);
     const substituted = isGym && ex.homeSub && state.swappedHomeSubs[ex.id];
-    const presentation = getExercisePresentation(ex, substituted);
+    const presentation = getExercisePresentation(ex, substituted, day.home);
     const durationBased = isDurationExercise(ex, presentation.sets);
     if (done) doneCount += 1;
     const log = state.exerciseLogs[ex.id] || {};
@@ -479,13 +502,13 @@ function renderWorkouts() {
         </div>
         <div class="text-xs text-slate-400">${escapeHtml(presentation.note)}${ex.homeSub && !substituted ? ` &bull; Home Sub: ${escapeHtml(ex.homeSub)}` : ''}</div>
       </div>
-      <div class="flex items-center gap-1.5">
+      <div class="flex flex-wrap items-center gap-1.5">
         ${isGym && ex.homeSub ? `<button type="button" data-swap="${escapeHtml(ex.id)}" aria-label="${escapeHtml(t(state.profile.language, substituted ? 'use_gym' : 'use_home'))} ${escapeHtml(t(state.profile.language, 'for_exercise'))} ${escapeHtml(substituted ? presentation.name : ex.name)}" class="rounded-lg border border-borderc px-2 py-1 text-[10px] font-semibold text-skyc">${substituted ? t(state.profile.language, 'use_gym') : t(state.profile.language, 'use_home')}</button>` : ''}
         ${durationBased ? '' : `
           <label class="sr-only" for="log-weight-${escapeHtml(ex.id)}">${escapeHtml(t(state.profile.language, 'load_for'))} ${escapeHtml(presentation.name)}</label>
-          <input id="log-weight-${escapeHtml(ex.id)}" type="number" min="0" max="${loadMax}" step="0.5" placeholder="${loadUnit}" value="${escapeHtml(displayedLoad)}" data-log-field="weight" data-log-ex="${escapeHtml(ex.id)}" class="w-16 rounded-lg border border-borderc bg-obsidian px-2 py-1 text-center text-xs text-white" />
+          <input id="log-weight-${escapeHtml(ex.id)}" type="number" inputmode="decimal" min="0" max="${loadMax}" step="0.5" placeholder="${loadUnit}" value="${escapeHtml(displayedLoad)}" data-log-field="weight" data-log-ex="${escapeHtml(ex.id)}" class="w-16 rounded-lg border border-borderc bg-obsidian px-2 py-1 text-center text-xs text-white" />
           <label class="sr-only" for="log-reps-${escapeHtml(ex.id)}">${escapeHtml(t(state.profile.language, 'reps_for'))} ${escapeHtml(presentation.name)}</label>
-          <input id="log-reps-${escapeHtml(ex.id)}" type="number" min="0" max="1000" step="1" placeholder="${escapeHtml(t(state.profile.language, 'reps_placeholder'))}" value="${escapeHtml(log.reps ?? '')}" data-log-field="reps" data-log-ex="${escapeHtml(ex.id)}" class="w-16 rounded-lg border border-borderc bg-obsidian px-2 py-1 text-center text-xs text-white" />
+          <input id="log-reps-${escapeHtml(ex.id)}" type="number" inputmode="numeric" min="0" max="1000" step="1" placeholder="${escapeHtml(t(state.profile.language, 'reps_placeholder'))}" value="${escapeHtml(log.reps ?? '')}" data-log-field="reps" data-log-ex="${escapeHtml(ex.id)}" class="w-16 rounded-lg border border-borderc bg-obsidian px-2 py-1 text-center text-xs text-white" />
         `}
         <span class="rounded-lg bg-surface px-2.5 py-1 text-xs font-semibold text-skyc">${escapeHtml(presentation.sets)}</span>
       </div>
@@ -596,7 +619,9 @@ function renderCalendarAndScience() {
       : st === 'home' ? 'border-skyc bg-skyc/20 text-white'
       : st === 'rest' ? 'border-mint bg-mint/15 text-white'
       : isToday ? 'border-ember ring-2 ring-ember/50 text-white' : 'border-borderc bg-obsidian/60 text-slate-500';
-    html += `<button type="button" data-caldate="${key}" class="cal-day-btn flex h-11 flex-col items-center justify-center rounded-xl border text-xs font-bold ${cls}"><span>${d}</span><span class="text-[9px]">${badge}</span></button>`;
+    const fullDate = new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', year: 'numeric' }).format(new Date(year, month, d));
+    const statusLabel = badge || 'Not logged';
+    html += `<button type="button" data-caldate="${key}" aria-label="${escapeHtml(`${fullDate}: ${statusLabel}`)}" class="cal-day-btn flex h-11 flex-col items-center justify-center rounded-xl border text-xs font-bold ${cls}"><span>${d}</span><span class="text-[9px]">${badge}</span></button>`;
   }
   document.getElementById('calendar-grid').innerHTML = html;
 
@@ -641,6 +666,10 @@ function renderAuthAndAdmin() {
     badge.textContent = cloudSession.profile?.username ? `@${cloudSession.profile.username}` : 'Synced';
   } else {
     badge.textContent = t(state.profile.language, 'btn_signin');
+  }
+  const syncCopy = document.getElementById('hero-sync-copy');
+  if (syncCopy) {
+    syncCopy.textContent = t(state.profile.language, cloudSession.user ? 'sync_copy_signed_in' : 'sync_copy');
   }
   adminBtn.classList.toggle('hidden', !cloudSession.isAdmin);
   adminNavGroup.classList.toggle('hidden', !cloudSession.isAdmin);
@@ -832,6 +861,28 @@ function renderAdminEntries() {
   document.getElementById('admin-entries-next').disabled = adminEntryPage >= pageCount - 1;
 }
 
+function renderAdminFoodList() {
+  if (!adminData) return;
+  const search = document.getElementById('admin-food-search')?.value.trim().toLowerCase() || '';
+  const visibleFoods = adminData.foods.filter((food) =>
+    !search || `${food.name} ${food.cuisine}`.toLowerCase().includes(search));
+  document.getElementById('admin-food-list').innerHTML = visibleFoods.length ? visibleFoods.map((food) => `
+    <article class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-borderc bg-obsidian/60 p-3">
+      <div>
+        <strong class="text-white">${escapeHtml(food.name)}</strong>
+        <p>${escapeHtml(food.cuisine)} · ${Number(food.kcal)} kcal · P ${Number(food.protein_g)}g · C ${Number(food.carbs_g)}g · F ${Number(food.fat_g)}g</p>
+        <p class="mt-1 text-[10px] text-slate-400">${escapeHtml(adminAuditLine(food))}</p>
+      </div>
+      <div class="flex gap-1.5">
+        <button type="button" data-food-edit="${escapeHtml(food.id)}" class="rounded-lg border border-borderc px-2.5 py-1.5">Edit</button>
+        <button type="button" data-food-delete="${escapeHtml(food.id)}" class="rounded-lg border border-rosec/40 px-2.5 py-1.5 text-rosec">Delete</button>
+      </div>
+    </article>
+  `).join('') : (adminData.foods.length
+    ? '<p>No published foods match this filter.</p>'
+    : '<p>No foods are published. Use JSON import or add a food above.</p>');
+}
+
 function renderAdminConsole() {
   if (!adminData) return;
   const now = Date.now();
@@ -877,19 +928,7 @@ function renderAdminConsole() {
     </article>
   `).join('') : '<p>No recognitions have been published.</p>';
 
-  document.getElementById('admin-food-list').innerHTML = adminData.foods.length ? adminData.foods.map((food) => `
-    <article class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-borderc bg-obsidian/60 p-3">
-      <div>
-        <strong class="text-white">${escapeHtml(food.name)}</strong>
-        <p>${escapeHtml(food.cuisine)} · ${Number(food.kcal)} kcal · P ${Number(food.protein_g)}g · C ${Number(food.carbs_g)}g · F ${Number(food.fat_g)}g</p>
-        <p class="mt-1 text-[10px] text-slate-400">${escapeHtml(adminAuditLine(food))}</p>
-      </div>
-      <div class="flex gap-1.5">
-        <button type="button" data-food-edit="${escapeHtml(food.id)}" class="rounded-lg border border-borderc px-2.5 py-1.5">Edit</button>
-        <button type="button" data-food-delete="${escapeHtml(food.id)}" class="rounded-lg border border-rosec/40 px-2.5 py-1.5 text-rosec">Delete</button>
-      </div>
-    </article>
-  `).join('') : '<p>No foods are published. Use JSON import or add a food above.</p>';
+  renderAdminFoodList();
 
   document.getElementById('admin-workout-list').innerHTML = adminData.templates.length ? adminData.templates.map((template) => `
     <article class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-borderc bg-obsidian/60 p-3">
@@ -1563,6 +1602,7 @@ document.getElementById('admin-food-list').addEventListener('click', async (e) =
 });
 
 document.getElementById('admin-food-cancel-edit').addEventListener('click', resetFoodEditor);
+document.getElementById('admin-food-search')?.addEventListener('input', renderAdminFoodList);
 
 async function importFoodRows(rawFoods) {
   if (!Array.isArray(rawFoods) || !rawFoods.length || rawFoods.length > 500) {
@@ -1874,8 +1914,17 @@ document.getElementById('food-photo-input').addEventListener('change', async (e)
     img.src = res.previewUrl;
     img.classList.remove('hidden');
     if (res.mode === 'ai' && res.estimate) {
-      statusEl.textContent = `AI Estimate (${res.estimate.confidence}): ${res.estimate.name} — ${res.estimate.kcal} kcal, ${res.estimate.pro}g P`;
-      state.loggedMeals.push({ ...res.estimate, date: getTodayStr() });
+      const est = {
+        name: String(res.estimate.name || 'Estimated Meal').trim().slice(0, 80) || 'Estimated Meal',
+        kcal: Math.max(0, Math.min(6000, Math.round(Number(res.estimate.kcal) || 0))),
+        pro: Math.max(0, Math.min(400, Math.round(Number(res.estimate.pro) || 0))),
+        carb: Math.max(0, Math.min(600, Math.round(Number(res.estimate.carb) || 0))),
+        fat: Math.max(0, Math.min(300, Math.round(Number(res.estimate.fat) || 0))),
+        date: getTodayStr()
+      };
+      const conf = ['low', 'medium', 'high'].includes(res.estimate.confidence) ? res.estimate.confidence : 'medium';
+      statusEl.textContent = `AI Estimate (${conf}): ${est.name} — ${est.kcal} kcal, ${est.pro}g P`;
+      state.loggedMeals.push(est);
       saveState();
       renderDashboard();
       renderNutrition();
@@ -2055,13 +2104,15 @@ document.getElementById('tracker-mode-switch').addEventListener('click', async (
       video.srcObject = camStream;
       await video.play();
       statusEl.textContent = 'MediaPipe Pose Active';
+      const activeDayTitle = `${document.getElementById('active-workout-title')?.textContent || ''} ${document.getElementById('active-workout-focus')?.textContent || ''}`;
+      const poseExerciseType = /\b(leg|squat|glute|lower)\b/i.test(activeDayTitle) ? 'squats' : 'upper';
       const loop = () => {
         if (trackerMode !== 'camera') return;
         ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
         const result = landmarker.detectForVideo(video, performance.now());
         const lm = result?.landmarks?.[0];
         if (lm) {
-          const evalRes = evaluatePoseRep(lm, 'squats');
+          const evalRes = evaluatePoseRep(lm, poseExerciseType);
           if (evalRes?.isDown) repDown = true;
           if (evalRes?.isUp && repDown) { repDown = false; reps++; }
           document.getElementById('tracker-metric').textContent = `Reps: ${reps}`;
@@ -2245,6 +2296,7 @@ document.getElementById('input-import-json').addEventListener('change', (e) => {
     }
   };
   reader.readAsText(file);
+  e.target.value = '';
 });
 
 // Cloud Auth Modal (Real Supabase Google OAuth + Email OTP)
@@ -2333,6 +2385,20 @@ document.getElementById('btn-install-pwa').addEventListener('click', async () =>
     if (isCloudConfigured) {
       await activateCloudSession(await fetchVerifiedSession());
       await loadAdminConsole();
+      supabase?.auth.onAuthStateChange(async (event, session) => {
+        if (event === 'SIGNED_OUT' && cloudSession.user) {
+          cloudSession = { user: null, profile: null, isAdmin: false };
+          activeStorageKey = GUEST_STORAGE_KEY;
+          state = loadState(GUEST_STORAGE_KEY);
+          myContestEntries = [];
+          adminData = null;
+          renderAll();
+          await loadContests();
+        } else if (event === 'SIGNED_IN' && session?.user && session.user.id !== cloudSession.user?.id) {
+          await activateCloudSession(await fetchVerifiedSession());
+          await loadAdminConsole();
+        }
+      });
     }
     await Promise.all([loadContests(), loadAnnouncement(), loadHallOfFame(), loadRemoteCatalogs()]);
     renderAll();
