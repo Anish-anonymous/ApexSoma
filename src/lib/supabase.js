@@ -42,10 +42,6 @@ export async function signOutCloud() {
   if (error) throw error;
 }
 
-/**
- * Fetches the authenticated user's profile & server-managed role ('user' | 'admin').
- * Admin status is NEVER read from localStorage or hardcoded emails.
- */
 export async function fetchVerifiedSession() {
   if (!supabase) return { user: null, profile: null, isAdmin: false };
   const { data: { session }, error: sessionError } = await supabase.auth.getSession();
@@ -152,7 +148,8 @@ export async function saveCloudState(userId, username, state, today) {
       swappedHomeSubs: state.swappedHomeSubs,
       workoutDate: state.workoutDate,
       firstActivityDate: state.firstActivityDate,
-      soundEnabled: state.soundEnabled
+      soundEnabled: state.soundEnabled,
+      onboardingDismissed: Boolean(state.onboardingDismissed)
     }
   }, { onConflict: 'user_id' }));
 
@@ -475,4 +472,22 @@ export async function saveAnnouncement(announcement) {
     value: announcement
   }, { onConflict: 'key' });
   if (error) throw error;
+}
+
+export async function fetchRecentAnalyticsSummary() {
+  if (!supabase) return [];
+  const since = new Date(Date.now() - 7 * 86400_000).toISOString();
+  const { data, error } = await supabase
+    .from('analytics_events')
+    .select('event_name')
+    .gte('created_at', since)
+    .limit(1000);
+  if (error) return [];
+  const counts = {};
+  for (const row of data || []) {
+    counts[row.event_name] = (counts[row.event_name] || 0) + 1;
+  }
+  return Object.entries(counts)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 6);
 }

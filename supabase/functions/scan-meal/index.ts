@@ -22,8 +22,6 @@ function getCorsHeaders(req: Request) {
   };
 }
 
-// Simple per-instance rate limit (pair with Upstash/DB table at scale)
-const RATE_LIMIT = new Map<string, { count: number; resetAt: number }>();
 const MAX_SCANS_PER_HOUR = 15;
 
 Deno.serve(async (req: Request) => {
@@ -49,15 +47,17 @@ Deno.serve(async (req: Request) => {
       return new Response(JSON.stringify({ error: 'Invalid session' }), { status: 401, headers: corsHeaders });
     }
 
-    // 2. Rate Limit per User
-    const now = Date.now();
-    const bucket = RATE_LIMIT.get(user.id) ?? { count: 0, resetAt: now + 3600_000 };
-    if (now > bucket.resetAt) { bucket.count = 0; bucket.resetAt = now + 3600_000; }
-    if (bucket.count >= MAX_SCANS_PER_HOUR) {
+    // 2. Durable Rate Limit per User via Postgres RPC
+    const { data: allowed, error: quotaErr } = await supabase.rpc('check_and_increment_scan_quota', {
+      p_max_per_hour: MAX_SCANS_PER_HOUR
+    });
+    if (quotaErr) {
+      console.error('scan-meal quota check error:', quotaErr.message);
+      return new Response(JSON.stringify({ error: 'Could not verify scan quota' }), { status: 500, headers: corsHeaders });
+    }
+    if (!allowed) {
       return new Response(JSON.stringify({ error: 'Hourly scan limit reached. Try again later.' }), { status: 429, headers: corsHeaders });
     }
-    bucket.count++;
-    RATE_LIMIT.set(user.id, bucket);
 
     // 3. Validate base64 JPEG payload (EXIF already stripped client-side)
     const { imageBase64 } = await req.json();
@@ -88,6 +88,12 @@ Deno.serve(async (req: Request) => {
         })
       }
     );
+
+    if (!resp.ok) {
+      const errText = await resp.text().catch(() => '');
+      console.error('Gemini API error:', resp.status, errText.slice(0, 300));
+      return new Response(JSON.stringify({ error: 'Meal vision service temporarily unavailable.' }), { status: 502, headers: corsHeaders });
+    }
 
     const payload = await resp.json();
     const rawText = payload?.candidates?.[0]?.content?.parts?.[0]?.text ?? '';

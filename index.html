@@ -19,13 +19,13 @@
         <img src="%BASE_URL%icons/logo-64.png" alt="ApexSoma" class="h-9 w-9 rounded-xl border border-borderc object-cover" />
         <span class="text-base font-extrabold tracking-tight text-white">ApexSoma</span>
       </div>
-      <nav class="order-3 flex w-full max-w-full items-center gap-1 overflow-x-auto rounded-xl border border-borderc bg-surface p-1 lg:order-2 lg:w-auto" aria-label="Main navigation">
+      <nav class="hidden md:flex order-3 w-full max-w-full items-center gap-1 overflow-x-auto rounded-xl border border-borderc bg-surface p-1 lg:order-2 lg:w-auto" aria-label="Main navigation">
         <button type="button" data-tab="dashboard" data-i18n="nav_dashboard" class="tab-btn shrink-0 active rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-300">Dashboard</button>
         <button type="button" data-tab="nutrition" data-i18n="nav_nutrition" class="tab-btn shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-300">Nutrition</button>
         <button type="button" data-tab="workouts" data-i18n="nav_workouts" class="tab-btn shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-300">Workouts</button>
         <button type="button" data-tab="science" data-i18n="nav_progress" class="tab-btn shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-300">Progress</button>
       </nav>
-      <div id="admin-nav-group" class="hidden order-4 w-full flex flex-wrap items-center gap-2 border-t border-borderc pt-2 lg:order-4 lg:w-auto lg:flex-nowrap lg:border-l lg:border-t-0 lg:pl-3 lg:pt-0">
+      <div id="admin-nav-group" class="hidden order-4 w-full flex-wrap items-center gap-2 border-t border-borderc pt-2 md:flex lg:order-4 lg:w-auto lg:flex-nowrap lg:border-l lg:border-t-0 lg:pl-3 lg:pt-0">
         <span class="text-[10px] font-bold uppercase tracking-wide text-amberc">Management</span>
         <button type="button" id="nav-admin-btn" data-tab="admin" class="rounded-lg border border-amberc/40 bg-amberc/10 px-3 py-1.5 text-xs font-semibold text-amberc">Admin Console</button>
       </div>
@@ -41,9 +41,36 @@
 
   <div id="announcement-banner" role="status" class="hidden mx-auto mt-4 max-w-6xl rounded-xl border border-skyc/40 bg-skyc/10 px-4 py-3 text-sm text-white"></div>
 
-  <main class="mx-auto max-w-6xl px-4 py-6 space-y-6 pb-20">
+  <main class="mx-auto max-w-6xl px-4 py-6 space-y-6 pb-24 md:pb-20">
     <!-- TAB 1: DASHBOARD -->
     <section id="tab-dashboard" class="space-y-6">
+      <div id="onboarding-card" class="glass-card hidden rounded-2xl border border-ember/40 p-5 space-y-3">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <h2 class="text-base font-extrabold text-white" data-i18n="onboard_title">Personalize in 15 seconds</h2>
+            <p class="mt-0.5 text-xs text-slate-400" data-i18n="onboard_hint">Pick your body type and weight goal to tune today's calories and macros.</p>
+          </div>
+          <button type="button" id="btn-onboard-skip" data-i18n="onboard_skip" class="rounded-lg border border-borderc px-2.5 py-1 text-xs text-slate-400">Skip</button>
+        </div>
+        <form id="onboarding-form" class="grid gap-2 sm:grid-cols-4">
+          <label class="text-xs text-slate-300"><span data-i18n="body_type">Body Type</span>
+            <select id="onboard-bodytype" class="mt-1 w-full rounded-xl border border-borderc bg-obsidian px-3 py-2 text-xs text-white">
+              <option value="endomorph" data-i18n="endomorph">Endomorph</option>
+              <option value="mesomorph" data-i18n="mesomorph">Mesomorph</option>
+              <option value="ectomorph" data-i18n="ectomorph">Ectomorph</option>
+            </select>
+          </label>
+          <label class="text-xs text-slate-300"><span id="onboard-weight-lbl">Weight (kg)</span>
+            <input id="onboard-weight" type="number" inputmode="decimal" step="0.1" required class="mt-1 w-full rounded-xl border border-borderc bg-obsidian px-3 py-2 text-xs text-white" />
+          </label>
+          <label class="text-xs text-slate-300"><span id="onboard-target-lbl">Target (kg)</span>
+            <input id="onboard-target" type="number" inputmode="decimal" step="0.1" required class="mt-1 w-full rounded-xl border border-borderc bg-obsidian px-3 py-2 text-xs text-white" />
+          </label>
+          <div class="flex items-end">
+            <button type="submit" data-i18n="onboard_apply" class="w-full rounded-xl bg-ember px-4 py-2 text-xs font-bold text-white">Apply my targets</button>
+          </div>
+        </form>
+      </div>
       <div class="glass-card rounded-2xl p-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <h1 class="text-2xl font-extrabold text-white" data-i18n="hero_greet">Built for Your Body Type, Athlete.</h1>
@@ -101,6 +128,7 @@
             <button type="button" data-mode="recovery" class="rounded-xl border border-borderc p-3 text-left text-xs text-white"><strong data-i18n="mode_reset">Reset gently</strong><span data-i18n="mode_reset_hint" class="mt-1 block text-slate-400">Return to regular meals without compensating.</span></button>
           </div>
           <p id="adaptive-mode-guidance" aria-live="polite" class="text-xs leading-relaxed text-slate-400"></p>
+          <div id="adaptive-quick-meals" class="hidden flex flex-wrap gap-2 pt-1"></div>
         </section>
       </div>
     </section>
@@ -125,6 +153,10 @@
           <span title="Photo location and device metadata are removed before analysis." aria-label="Photo privacy: location and device metadata are removed before analysis." class="cursor-help text-xs text-slate-400">ⓘ</span>
           <img id="food-photo-preview" alt="Meal preview" class="hidden h-12 w-12 rounded-xl object-cover border border-borderc" />
           <span id="photo-scan-status" class="text-xs text-slate-400"></span>
+        </div>
+        <div class="border-t border-borderc pt-2">
+          <h3 class="text-xs font-semibold text-slate-400" data-i18n="quick_repeat">Quick repeat</h3>
+          <div id="recent-meals-bar" class="mt-1.5 flex flex-wrap gap-2"></div>
         </div>
         <div class="flex items-center justify-between gap-2 pt-2">
           <h3 class="text-sm font-bold text-white" data-i18n="today_food_log">Today's food log</h3>
@@ -279,6 +311,10 @@
           <div class="rounded-xl border border-borderc bg-obsidian/50 px-3 py-2"><div class="text-[10px] text-slate-400">Pending entries</div><strong id="admin-kpi-pending" class="mt-0.5 block text-lg text-white">0</strong></div>
           <div class="rounded-xl border border-borderc bg-obsidian/50 px-3 py-2"><div class="text-[10px] text-slate-400">Hall of Fame</div><strong id="admin-kpi-recognitions" class="mt-0.5 block text-lg text-white">0</strong></div>
           <div class="rounded-xl border border-borderc bg-obsidian/50 px-3 py-2"><div class="text-[10px] text-slate-400">Announcement</div><strong id="admin-kpi-announcement" class="mt-0.5 block text-lg text-white">Off</strong></div>
+        </div>
+        <div class="mt-3 border-t border-borderc pt-3">
+          <div class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">7-day usage events</div>
+          <div id="admin-usage-summary" class="mt-1.5 flex flex-wrap gap-1.5"></div>
         </div>
       </div>
       <div class="glass-card rounded-2xl p-5 space-y-3">
@@ -531,7 +567,15 @@
     </section>
   </div>
 
-  <div id="toast" role="status" aria-live="polite" class="fixed inset-x-4 bottom-4 z-50 hidden max-w-md items-center justify-between rounded-xl border border-mint/40 bg-surface px-4 py-2.5 text-xs font-semibold text-white shadow-xl sm:inset-x-auto sm:bottom-5 sm:right-5">
+  <nav id="mobile-bottom-nav" class="md:hidden fixed inset-x-0 bottom-0 z-40 flex items-center justify-around border-t border-borderc bg-obsidian/95 px-2 py-1.5 backdrop-blur-md" aria-label="Mobile navigation">
+    <button type="button" data-tab="dashboard" data-i18n="nav_dashboard" class="tab-btn active flex-1 rounded-lg px-2 py-2 text-[11px] font-semibold text-slate-300">Dashboard</button>
+    <button type="button" data-tab="nutrition" data-i18n="nav_nutrition" class="tab-btn flex-1 rounded-lg px-2 py-2 text-[11px] font-semibold text-slate-300">Nutrition</button>
+    <button type="button" data-tab="workouts" data-i18n="nav_workouts" class="tab-btn flex-1 rounded-lg px-2 py-2 text-[11px] font-semibold text-slate-300">Workouts</button>
+    <button type="button" data-tab="science" data-i18n="nav_progress" class="tab-btn flex-1 rounded-lg px-2 py-2 text-[11px] font-semibold text-slate-300">Progress</button>
+    <button type="button" id="mobile-nav-admin-btn" data-tab="admin" data-i18n="nav_admin" class="tab-btn hidden flex-1 rounded-lg px-2 py-2 text-[11px] font-semibold text-amberc">Admin</button>
+  </nav>
+
+  <div id="toast" role="status" aria-live="polite" class="fixed inset-x-4 bottom-20 md:bottom-5 z-50 hidden max-w-md items-center justify-between rounded-xl border border-mint/40 bg-surface px-4 py-2.5 text-xs font-semibold text-white shadow-xl sm:inset-x-auto sm:right-5">
     <span id="toast-msg"></span>
     <button id="toast-action" type="button" class="ml-3 hidden font-bold text-mint"></button>
   </div>
