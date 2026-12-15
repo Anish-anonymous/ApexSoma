@@ -5,7 +5,7 @@ import { computeNeverMissTwiceStreak } from './lib/streak.js';
 import {
   isCloudConfigured, supabase, signInWithGoogleOAuth, sendEmailOtp, verifyEmailOtp, signOutCloud,
   fetchVerifiedSession, loadCloudState, saveCloudState, fetchActiveContests,
-  fetchAnnouncement, fetchUserContestEntries, fetchHallOfFame,
+  fetchAnnouncement, fetchFeatureFlags, fetchUserContestEntries, fetchHallOfFame,
   fetchGlobalFoods, fetchWorkoutTemplates, fetchAdminManagementReady, updateCloudUsername
 } from './lib/supabase.js';
 import { fireSmartNotification } from './lib/notifications.js';
@@ -129,6 +129,7 @@ const ctx = {
   activeContests: [],
   myContestEntries: [],
   hallOfFameEntries: [],
+  featureFlags: { aiCamera: true, photoMeals: true, maintenance: false },
   previewCommunityAsGuest: false,
   saveState,
   toast,
@@ -136,6 +137,7 @@ const ctx = {
   renderDashboard,
   renderCalendarAndScience: () => renderCalendarAndScience(ctx),
   renderAnnouncement,
+  renderFeatureFlags,
   loadContests,
   loadHallOfFame,
   loadRemoteCatalogs,
@@ -312,6 +314,10 @@ function renderDashboard() {
   document.getElementById('dash-pro').textContent = `${logged.pro} / ${targets.pro}g`;
   document.getElementById('dash-carb').textContent = `${logged.carb} / ${targets.carb}g`;
   document.getElementById('dash-fat').textContent = `${logged.fat} / ${targets.fat}g`;
+  const kcalBar = document.getElementById('dash-kcal-bar');
+  const proBar = document.getElementById('dash-pro-bar');
+  if (kcalBar && targets.kcal > 0) kcalBar.style.width = `${Math.min(100, Math.round((logged.kcal / targets.kcal) * 100))}%`;
+  if (proBar && targets.pro > 0) proBar.style.width = `${Math.min(100, Math.round((logged.pro / targets.pro) * 100))}%`;
 
   document.querySelectorAll('#day-type-toggle [data-daytype]').forEach((button) => {
     button.classList.toggle('bg-ember', button.dataset.daytype === state.dayType);
@@ -429,6 +435,11 @@ function renderAnnouncement(value) {
   banner.classList.toggle('hidden', !announcement.enabled || !announcement.text);
 }
 
+function renderFeatureFlags(flags = ctx.featureFlags) {
+  ctx.featureFlags = { aiCamera: true, photoMeals: true, maintenance: false, ...(flags || {}) };
+  document.getElementById('maintenance-banner')?.classList.toggle('hidden', !ctx.featureFlags.maintenance);
+}
+
 async function loadContests() {
   if (!isCloudConfigured) { ctx.activeContests = []; ctx.myContestEntries = []; renderContests(ctx); return; }
   try {
@@ -446,7 +457,11 @@ async function loadContests() {
 
 async function loadAnnouncement() {
   if (!isCloudConfigured) return;
-  try { renderAnnouncement(await fetchAnnouncement()); } catch (err) {
+  try {
+    const [announcement, flags] = await Promise.all([fetchAnnouncement(), fetchFeatureFlags()]);
+    renderAnnouncement(announcement);
+    renderFeatureFlags(flags);
+  } catch (err) {
     toast(`Could not load announcement: ${err instanceof Error ? err.message : 'Unexpected error'}`);
   }
 }
@@ -600,12 +615,17 @@ document.querySelectorAll('[data-tab]').forEach((btn) => {
     document.querySelectorAll('[data-tab]').forEach((b) => {
       const active = b.dataset.tab === target;
       b.classList.toggle('active', active);
+      b.setAttribute('aria-current', active ? 'page' : 'false');
       if (active) b.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
     });
     trackEvent('tab_viewed', { tab: target }, ctx.cloudSession.user?.id);
     if (target === 'admin') void loadAdminIfAuthorized();
     if (target === 'science') void renderProgress(ctx);
   });
+});
+
+document.getElementById('btn-dash-log-meal')?.addEventListener('click', () => {
+  document.querySelector('[data-tab="nutrition"]')?.click();
 });
 
 // Dashboard interactions + 15s First-Run Onboarding + 1-Tap Adaptive Meal Shortcuts

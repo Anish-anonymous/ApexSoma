@@ -10,17 +10,19 @@
   <link rel="apple-touch-icon" href="%BASE_URL%icons/icon-192.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+  <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" /></noscript>
 </head>
 <body class="min-h-screen">
+  <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-xl focus:bg-ember focus:px-4 focus:py-2 focus:text-xs focus:font-bold focus:text-white">Skip to content</a>
   <header class="sticky top-0 z-40 border-b border-borderc bg-obsidian/90 backdrop-blur-md">
     <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-3">
       <div class="flex items-center gap-2.5">
-        <img src="%BASE_URL%icons/logo-64.png" alt="ApexSoma" class="h-9 w-9 rounded-xl border border-borderc object-cover" />
+        <img src="%BASE_URL%icons/logo-64.png" alt="ApexSoma" width="36" height="36" fetchpriority="high" class="h-9 w-9 rounded-xl border border-borderc object-cover" />
         <span class="text-base font-extrabold tracking-tight text-white">ApexSoma</span>
       </div>
       <nav class="hidden md:flex order-3 w-full max-w-full items-center gap-1 overflow-x-auto rounded-xl border border-borderc bg-surface p-1 lg:order-2 lg:w-auto" aria-label="Main navigation">
-        <button type="button" data-tab="dashboard" data-i18n="nav_dashboard" class="tab-btn shrink-0 active rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-300">Dashboard</button>
+        <button type="button" data-tab="dashboard" data-i18n="nav_dashboard" aria-current="page" class="tab-btn shrink-0 active rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-300">Dashboard</button>
         <button type="button" data-tab="nutrition" data-i18n="nav_nutrition" class="tab-btn shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-300">Nutrition</button>
         <button type="button" data-tab="workouts" data-i18n="nav_workouts" class="tab-btn shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-300">Workouts</button>
         <button type="button" data-tab="science" data-i18n="nav_progress" class="tab-btn shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-300">Progress</button>
@@ -40,8 +42,9 @@
   </header>
 
   <div id="announcement-banner" role="status" class="hidden mx-auto mt-4 max-w-6xl rounded-xl border border-skyc/40 bg-skyc/10 px-4 py-3 text-sm text-white"></div>
+  <div id="maintenance-banner" role="alert" class="hidden mx-auto mt-3 max-w-6xl rounded-xl border border-amberc/50 bg-amberc/15 px-4 py-3 text-xs font-semibold text-amberc">Maintenance mode is active — some cloud features may be temporarily paused while updates run.</div>
 
-  <main class="mx-auto max-w-6xl px-4 py-6 space-y-6 pb-24 md:pb-20">
+  <main id="main-content" class="mx-auto max-w-6xl px-4 py-6 space-y-6 pb-24 md:pb-20">
     <!-- TAB 1: DASHBOARD -->
     <section id="tab-dashboard" class="space-y-6">
       <div id="onboarding-card" class="glass-card hidden rounded-2xl border border-ember/40 p-5 space-y-3">
@@ -94,10 +97,21 @@
       </div>
 
       <div class="glass-card rounded-2xl p-5 space-y-3">
-        <h2 class="text-base font-bold text-white" data-i18n="sec_eating">Today's Adaptive Eating Mode</h2>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-base font-bold text-white" data-i18n="sec_eating">Today's Adaptive Eating Mode</h2>
+          <button type="button" id="btn-dash-log-meal" data-i18n="dash_log_meal" class="rounded-xl bg-ember px-3 py-1.5 text-xs font-bold text-white">+ Log meal</button>
+        </div>
         <div class="grid grid-cols-2 gap-3 sm:grid-cols-4 text-xs">
-          <div class="rounded-xl border border-borderc bg-obsidian p-3"><div class="text-slate-400" data-i18n="calories">Calories</div><div class="mt-1 font-bold text-white" id="dash-kcal">—</div></div>
-          <div class="rounded-xl border border-borderc bg-obsidian p-3"><div class="text-slate-400" data-i18n="protein">Protein</div><div class="mt-1 font-bold text-mint" id="dash-pro">—</div></div>
+          <div class="rounded-xl border border-borderc bg-obsidian p-3">
+            <div class="text-slate-400" data-i18n="calories">Calories</div>
+            <div class="mt-1 font-bold text-white" id="dash-kcal">—</div>
+            <div class="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-surface"><div id="dash-kcal-bar" class="h-full rounded-full bg-ember transition-all" style="width:0%"></div></div>
+          </div>
+          <div class="rounded-xl border border-borderc bg-obsidian p-3">
+            <div class="text-slate-400" data-i18n="protein">Protein</div>
+            <div class="mt-1 font-bold text-mint" id="dash-pro">—</div>
+            <div class="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-surface"><div id="dash-pro-bar" class="h-full rounded-full bg-mint transition-all" style="width:0%"></div></div>
+          </div>
           <div class="rounded-xl border border-borderc bg-obsidian p-3"><div class="text-slate-400" data-i18n="carbs">Smart Carbs</div><div class="mt-1 font-bold text-skyc" id="dash-carb">—</div></div>
           <div class="rounded-xl border border-borderc bg-obsidian p-3"><div class="text-slate-400" data-i18n="fats">Healthy Fats</div><div class="mt-1 font-bold text-amberc" id="dash-fat">—</div></div>
         </div>
@@ -298,7 +312,16 @@
 
     <!-- TAB 5: ADMIN (SERVER-VERIFIED ONLY) -->
     <section id="tab-admin" class="hidden space-y-4">
-      <div class="glass-card rounded-2xl p-4">
+      <div id="admin-subtabs" class="flex flex-wrap gap-1.5 rounded-xl border border-borderc bg-surface p-1.5" role="navigation" aria-label="Admin sections">
+        <button type="button" data-admin-subtab="overview" aria-pressed="true" class="tab-btn active rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-300">Overview</button>
+        <button type="button" data-admin-subtab="challenges" aria-pressed="false" class="tab-btn rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-300">Challenges</button>
+        <button type="button" data-admin-subtab="hof" aria-pressed="false" class="tab-btn rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-300">Hall of Fame</button>
+        <button type="button" data-admin-subtab="foods" aria-pressed="false" class="tab-btn rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-300">Foods</button>
+        <button type="button" data-admin-subtab="workouts" aria-pressed="false" class="tab-btn rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-300">Workouts</button>
+        <button type="button" data-admin-subtab="config" aria-pressed="false" class="tab-btn rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-300">Flags &amp; Banner</button>
+        <button type="button" data-admin-subtab="all" aria-pressed="false" class="tab-btn rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-300">All</button>
+      </div>
+      <div data-admin-panel="overview" class="glass-card rounded-2xl p-4">
         <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 class="text-base font-bold text-white">Admin overview</h2>
@@ -312,12 +335,24 @@
           <div class="rounded-xl border border-borderc bg-obsidian/50 px-3 py-2"><div class="text-[10px] text-slate-400">Hall of Fame</div><strong id="admin-kpi-recognitions" class="mt-0.5 block text-lg text-white">0</strong></div>
           <div class="rounded-xl border border-borderc bg-obsidian/50 px-3 py-2"><div class="text-[10px] text-slate-400">Announcement</div><strong id="admin-kpi-announcement" class="mt-0.5 block text-lg text-white">Off</strong></div>
         </div>
-        <div class="mt-3 border-t border-borderc pt-3">
+        <div class="mt-3 border-t border-borderc pt-3 space-y-2">
           <div class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">7-day usage events</div>
-          <div id="admin-usage-summary" class="mt-1.5 flex flex-wrap gap-1.5"></div>
+          <div id="admin-usage-summary" class="flex flex-wrap gap-1.5"></div>
+          <p id="admin-scan-health" class="text-[11px] text-skyc">AI Meal Scans (7d): checking...</p>
         </div>
       </div>
-      <div class="glass-card rounded-2xl p-5 space-y-3">
+      <div data-admin-panel="config" class="glass-card rounded-2xl p-5 space-y-3">
+        <h3 class="font-bold text-white">Live Feature Flags</h3>
+        <form id="admin-flags-form" class="grid gap-2.5 sm:grid-cols-3 text-xs text-slate-200">
+          <label class="flex items-center gap-2 rounded-xl border border-borderc bg-obsidian/60 p-3"><input name="photoMeals" type="checkbox" checked class="accent-mint" /> Enable AI Meal Photo Scan</label>
+          <label class="flex items-center gap-2 rounded-xl border border-borderc bg-obsidian/60 p-3"><input name="aiCamera" type="checkbox" checked class="accent-mint" /> Enable Posture Camera</label>
+          <label class="flex items-center gap-2 rounded-xl border border-borderc bg-obsidian/60 p-3"><input name="maintenance" type="checkbox" class="accent-amberc" /> Maintenance Banner</label>
+          <div class="sm:col-span-3">
+            <button type="submit" class="admin-primary-btn rounded-xl px-4 py-2 text-xs font-bold">Save feature flags</button>
+          </div>
+        </form>
+      </div>
+      <div data-admin-panel="config" class="glass-card rounded-2xl p-5 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h3 class="font-bold text-white">Announcement</h3>
           <button type="button" id="admin-announcement-clear" class="admin-secondary-btn rounded-lg px-3 py-1.5 text-xs">Clear &amp; Hide</button>
@@ -329,7 +364,7 @@
           <button type="submit" class="admin-primary-btn rounded-xl px-4 py-2 text-xs font-bold">Save announcement</button>
         </form>
       </div>
-      <div class="glass-card rounded-2xl p-5 space-y-4">
+      <div data-admin-panel="challenges" class="glass-card rounded-2xl p-5 space-y-4">
         <h3 class="font-bold text-white">Create a challenge</h3>
         <form id="admin-contest-form" class="grid gap-3 md:grid-cols-2">
           <label class="admin-field">Challenge title<input name="title" maxlength="80" required placeholder="Challenge title" aria-label="Challenge title" class="rounded-xl border border-borderc bg-obsidian px-3 py-2 text-xs text-white" /></label>
@@ -348,7 +383,7 @@
           <div id="admin-contests-list" class="space-y-2 text-xs text-slate-300">Loading...</div>
         </div>
       </div>
-      <div class="glass-card rounded-2xl p-5 space-y-3">
+      <div data-admin-panel="challenges" class="glass-card rounded-2xl p-5 space-y-3">
         <h3 class="font-bold text-white">Challenge entries</h3>
         <div class="grid gap-2 sm:grid-cols-3">
           <select id="admin-entry-challenge" aria-label="Filter entries by challenge" class="rounded-lg border border-borderc bg-obsidian px-3 py-2 text-xs text-white"><option value="all">All challenges</option></select>
@@ -367,7 +402,7 @@
         </div>
         <div id="admin-contest-entries" class="space-y-2 text-xs text-slate-300">Loading...</div>
       </div>
-      <div class="glass-card rounded-2xl p-5 space-y-3">
+      <div data-admin-panel="hof" class="glass-card rounded-2xl p-5 space-y-3">
         <h3 class="font-bold text-white">Add a community recognition</h3>
         <form id="admin-hof-form" class="grid gap-3 md:grid-cols-2">
           <label class="admin-field">Display name<input name="display_name" maxlength="80" required placeholder="Display name" aria-label="Recognition display name" class="rounded-xl border border-borderc bg-obsidian px-3 py-2 text-xs text-white" /></label>
@@ -381,7 +416,7 @@
         </form>
         <div id="admin-hof-list" class="space-y-2 text-xs text-slate-300"></div>
       </div>
-      <div class="glass-card rounded-2xl p-5 space-y-4">
+      <div data-admin-panel="foods" class="glass-card rounded-2xl p-5 space-y-4">
         <div>
           <h3 class="font-bold text-white">Manage food database</h3>
           <p class="mt-1 text-xs text-slate-400">Changes are published immediately and used by every account. JSON import expects an array of food objects.</p>
@@ -409,7 +444,7 @@
           </div>
         </details>
       </div>
-      <div class="glass-card rounded-2xl p-5 space-y-4">
+      <div data-admin-panel="workouts" class="glass-card rounded-2xl p-5 space-y-4">
         <div>
           <h3 class="font-bold text-white">Manage workout templates</h3>
           <p class="mt-1 text-xs text-slate-400">Edit gym and home exercises as JSON arrays. Templates are selected by training goal and day.</p>
@@ -551,24 +586,35 @@
   </div>
 
   <div id="modal-meal-edit" role="dialog" aria-modal="true" aria-labelledby="meal-edit-title" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-    <section class="glass-card w-full max-w-md rounded-2xl p-6 space-y-4">
+    <section class="glass-card w-full max-w-md rounded-2xl p-6 space-y-3">
       <div class="flex items-center justify-between">
         <h2 id="meal-edit-title" data-i18n="edit_meal" class="text-base font-extrabold text-white">Edit meal</h2>
         <button type="button" id="btn-meal-edit-close" aria-label="Close meal editor" class="text-slate-400 hover:text-white">&times;</button>
       </div>
-      <form id="meal-edit-form" class="grid grid-cols-2 gap-2">
-        <input name="name" maxlength="80" required aria-label="Food name" class="col-span-2 rounded-xl border border-borderc bg-obsidian px-3 py-2 text-xs text-white" />
-        <input name="kcal" type="number" inputmode="numeric" min="0" max="6000" required aria-label="Calories" class="rounded-xl border border-borderc bg-obsidian px-3 py-2 text-xs text-white" />
-        <input name="pro" type="number" inputmode="numeric" min="0" max="400" aria-label="Protein grams" class="rounded-xl border border-borderc bg-obsidian px-3 py-2 text-xs text-white" />
-        <input name="carb" type="number" inputmode="numeric" min="0" max="600" aria-label="Carbohydrate grams" class="rounded-xl border border-borderc bg-obsidian px-3 py-2 text-xs text-white" />
-        <input name="fat" type="number" inputmode="numeric" min="0" max="300" aria-label="Fat grams" class="rounded-xl border border-borderc bg-obsidian px-3 py-2 text-xs text-white" />
+      <p id="meal-edit-hint" class="hidden text-xs text-skyc"></p>
+      <form id="meal-edit-form" class="grid grid-cols-2 gap-2.5 text-xs">
+        <label class="col-span-2 text-slate-300"><span data-i18n="food_name">Food name</span>
+          <input name="name" maxlength="80" required aria-label="Food name" class="mt-1 w-full rounded-xl border border-borderc bg-obsidian px-3 py-2 text-xs text-white" />
+        </label>
+        <label class="text-slate-300"><span data-i18n="calories_input">Calories</span>
+          <input name="kcal" type="number" inputmode="numeric" min="0" max="6000" required aria-label="Calories" class="mt-1 w-full rounded-xl border border-borderc bg-obsidian px-3 py-2 text-xs text-white" />
+        </label>
+        <label class="text-slate-300"><span data-i18n="protein_grams">Protein (g)</span>
+          <input name="pro" type="number" inputmode="numeric" min="0" max="400" aria-label="Protein grams" class="mt-1 w-full rounded-xl border border-borderc bg-obsidian px-3 py-2 text-xs text-white" />
+        </label>
+        <label class="text-slate-300"><span data-i18n="carbs_grams">Carbs (g)</span>
+          <input name="carb" type="number" inputmode="numeric" min="0" max="600" aria-label="Carbohydrate grams" class="mt-1 w-full rounded-xl border border-borderc bg-obsidian px-3 py-2 text-xs text-white" />
+        </label>
+        <label class="text-slate-300"><span data-i18n="fats_grams">Fat (g)</span>
+          <input name="fat" type="number" inputmode="numeric" min="0" max="300" aria-label="Fat grams" class="mt-1 w-full rounded-xl border border-borderc bg-obsidian px-3 py-2 text-xs text-white" />
+        </label>
         <button type="submit" data-i18n="save_meal" class="col-span-2 rounded-xl bg-ember px-4 py-2 text-xs font-bold text-white">Save meal</button>
       </form>
     </section>
   </div>
 
   <nav id="mobile-bottom-nav" class="md:hidden fixed inset-x-0 bottom-0 z-40 flex items-center justify-around border-t border-borderc bg-obsidian/95 px-2 py-1.5 backdrop-blur-md" aria-label="Mobile navigation">
-    <button type="button" data-tab="dashboard" data-i18n="nav_dashboard" class="tab-btn active flex-1 rounded-lg px-2 py-2 text-[11px] font-semibold text-slate-300">Dashboard</button>
+    <button type="button" data-tab="dashboard" data-i18n="nav_dashboard" aria-current="page" class="tab-btn active flex-1 rounded-lg px-2 py-2 text-[11px] font-semibold text-slate-300">Dashboard</button>
     <button type="button" data-tab="nutrition" data-i18n="nav_nutrition" class="tab-btn flex-1 rounded-lg px-2 py-2 text-[11px] font-semibold text-slate-300">Nutrition</button>
     <button type="button" data-tab="workouts" data-i18n="nav_workouts" class="tab-btn flex-1 rounded-lg px-2 py-2 text-[11px] font-semibold text-slate-300">Workouts</button>
     <button type="button" data-tab="science" data-i18n="nav_progress" class="tab-btn flex-1 rounded-lg px-2 py-2 text-[11px] font-semibold text-slate-300">Progress</button>
