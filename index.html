@@ -47,7 +47,7 @@
       <div class="glass-card rounded-2xl p-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <h1 class="text-2xl font-extrabold text-white" data-i18n="hero_greet">Built for Your Body Type, Athlete.</h1>
-          <p class="mt-1 text-xs text-slate-400" data-i18n="sync_copy">Your data stays on this device unless you sign in to sync across devices.</p>
+          <p id="hero-sync-copy" class="mt-1 text-xs text-slate-400" data-i18n="sync_copy">Your data stays on this device unless you sign in to sync across devices.</p>
         </div>
         <div class="grid grid-cols-3 gap-3 text-center">
           <div class="rounded-xl border border-borderc bg-obsidian p-3">
@@ -138,10 +138,10 @@
         <form id="custom-meal-form" class="grid gap-2 border-t border-borderc pt-3 sm:grid-cols-6">
           <h3 class="text-sm font-bold text-white sm:col-span-6" data-i18n="custom_meal">Quick custom meal</h3>
           <input name="name" maxlength="80" required data-i18n-placeholder="food_name" data-i18n-aria-label="food_name" placeholder="Food name" aria-label="Food name" class="rounded-xl border border-borderc bg-obsidian px-3 py-2 text-xs text-white sm:col-span-2" />
-          <input name="kcal" type="number" min="0" max="6000" required data-i18n-placeholder="calories_input" data-i18n-aria-label="calories_input" placeholder="Calories" aria-label="Calories" class="rounded-xl border border-borderc bg-obsidian px-3 py-2 text-xs text-white" />
-          <input name="pro" type="number" min="0" max="400" data-i18n-placeholder="protein_grams" data-i18n-aria-label="protein_grams" placeholder="Protein (g)" aria-label="Protein grams" class="rounded-xl border border-borderc bg-obsidian px-3 py-2 text-xs text-white" />
-          <input name="carb" type="number" min="0" max="600" data-i18n-placeholder="carbs_grams" data-i18n-aria-label="carbs_grams" placeholder="Carbs (g)" aria-label="Carbohydrate grams" class="rounded-xl border border-borderc bg-obsidian px-3 py-2 text-xs text-white" />
-          <input name="fat" type="number" min="0" max="300" data-i18n-placeholder="fats_grams" data-i18n-aria-label="fats_grams" placeholder="Fat (g)" aria-label="Fat grams" class="rounded-xl border border-borderc bg-obsidian px-3 py-2 text-xs text-white" />
+          <input name="kcal" type="number" inputmode="numeric" min="0" max="6000" required data-i18n-placeholder="calories_input" data-i18n-aria-label="calories_input" placeholder="Calories" aria-label="Calories" class="rounded-xl border border-borderc bg-obsidian px-3 py-2 text-xs text-white" />
+          <input name="pro" type="number" inputmode="numeric" min="0" max="400" data-i18n-placeholder="protein_grams" data-i18n-aria-label="protein_grams" placeholder="Protein (g)" aria-label="Protein grams" class="rounded-xl border border-borderc bg-obsidian px-3 py-2 text-xs text-white" />
+          <input name="carb" type="number" inputmode="numeric" min="0" max="600" data-i18n-placeholder="carbs_grams" data-i18n-aria-label="carbs_grams" placeholder="Carbs (g)" aria-label="Carbohydrate grams" class="rounded-xl border border-borderc bg-obsidian px-3 py-2 text-xs text-white" />
+          <input name="fat" type="number" inputmode="numeric" min="0" max="300" data-i18n-placeholder="fats_grams" data-i18n-aria-label="fats_grams" placeholder="Fat (g)" aria-label="Fat grams" class="rounded-xl border border-borderc bg-obsidian px-3 py-2 text-xs text-white" />
           <button type="submit" class="rounded-xl bg-mint px-3 py-2 text-xs font-bold text-obsidian sm:col-span-6">Add to today's log</button>
         </form>
       </div>
@@ -217,7 +217,7 @@
           </div>
           <span class="text-xs font-bold text-white" id="cal-month-label"></span>
         </div>
-        <div id="calendar-weekdays" class="grid grid-cols-7 gap-1.5" aria-hidden="true"></div>
+        <div id="calendar-weekdays" class="grid grid-cols-7 gap-1.5"></div>
         <div id="calendar-grid" class="grid grid-cols-7 gap-1.5"></div>
       </div>
       <div class="grid gap-4 lg:grid-cols-2">
@@ -229,8 +229,8 @@
           <form id="checkin-form" class="grid grid-cols-2 gap-3">
             <label id="checkin-weight-label" for="checkin-weight" class="text-xs text-slate-300">Weight (kg)</label>
             <label id="checkin-waist-label" for="checkin-waist" class="text-xs text-slate-300">Waist (cm)</label>
-            <input id="checkin-weight" type="number" min="30" max="300" step="0.1" required class="rounded-xl border border-borderc bg-obsidian px-3 py-2 text-sm text-white" />
-            <input id="checkin-waist" type="number" min="18" max="200" step="0.1" class="rounded-xl border border-borderc bg-obsidian px-3 py-2 text-sm text-white" />
+            <input id="checkin-weight" type="number" inputmode="decimal" min="30" max="300" step="0.1" required class="rounded-xl border border-borderc bg-obsidian px-3 py-2 text-sm text-white" />
+            <input id="checkin-waist" type="number" inputmode="decimal" min="18" max="200" step="0.1" class="rounded-xl border border-borderc bg-obsidian px-3 py-2 text-sm text-white" />
             <button type="submit" data-i18n="save_checkin" class="col-span-2 rounded-xl bg-ember px-4 py-2.5 text-xs font-bold text-white">Save today's check-in</button>
           </form>
           <div id="checkin-history" class="max-h-48 space-y-1.5 overflow-y-auto text-xs text-slate-300"></div>
@@ -353,15 +353,16 @@
         <form id="admin-food-form" class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
           <label class="admin-field">Food name<input name="name" maxlength="120" required placeholder="Food name" aria-label="Food name" class="rounded-lg border border-borderc bg-obsidian px-3 py-2 text-xs text-white" /></label>
           <label class="admin-field">Cuisine<input name="cuisine" maxlength="60" required placeholder="Cuisine" aria-label="Cuisine" class="rounded-lg border border-borderc bg-obsidian px-3 py-2 text-xs text-white" /></label>
-          <input name="kcal" type="number" min="0" max="6000" required placeholder="Calories" aria-label="Calories" class="rounded-lg border border-borderc bg-obsidian px-3 py-2 text-xs text-white" />
-          <input name="protein_g" type="number" min="0" max="400" required placeholder="Protein (g)" aria-label="Protein grams" class="rounded-lg border border-borderc bg-obsidian px-3 py-2 text-xs text-white" />
-          <input name="carbs_g" type="number" min="0" max="600" required placeholder="Carbs (g)" aria-label="Carbohydrate grams" class="rounded-lg border border-borderc bg-obsidian px-3 py-2 text-xs text-white" />
-          <input name="fat_g" type="number" min="0" max="300" required placeholder="Fat (g)" aria-label="Fat grams" class="rounded-lg border border-borderc bg-obsidian px-3 py-2 text-xs text-white" />
+          <label class="admin-field">Calories<input name="kcal" type="number" inputmode="numeric" min="0" max="6000" required placeholder="Calories" aria-label="Calories" class="rounded-lg border border-borderc bg-obsidian px-3 py-2 text-xs text-white" /></label>
+          <label class="admin-field">Protein (g)<input name="protein_g" type="number" inputmode="numeric" min="0" max="400" required placeholder="Protein (g)" aria-label="Protein grams" class="rounded-lg border border-borderc bg-obsidian px-3 py-2 text-xs text-white" /></label>
+          <label class="admin-field">Carbs (g)<input name="carbs_g" type="number" inputmode="numeric" min="0" max="600" required placeholder="Carbs (g)" aria-label="Carbohydrate grams" class="rounded-lg border border-borderc bg-obsidian px-3 py-2 text-xs text-white" /></label>
+          <label class="admin-field">Fat (g)<input name="fat_g" type="number" inputmode="numeric" min="0" max="300" required placeholder="Fat (g)" aria-label="Fat grams" class="rounded-lg border border-borderc bg-obsidian px-3 py-2 text-xs text-white" /></label>
           <div class="flex gap-2 sm:col-span-2 lg:col-span-3">
             <button id="admin-food-submit" type="submit" class="admin-primary-btn rounded-lg px-3 py-2 text-xs font-bold">Add food</button>
             <button id="admin-food-cancel-edit" type="button" class="admin-secondary-btn hidden rounded-lg px-3 py-2 text-xs">Cancel edit</button>
           </div>
         </form>
+        <input id="admin-food-search" type="search" placeholder="Filter published foods" aria-label="Filter published foods" class="w-full rounded-lg border border-borderc bg-obsidian px-3 py-2 text-xs text-white" />
         <div id="admin-food-list" class="space-y-2 text-xs text-slate-300"></div>
         <details class="rounded-xl border border-borderc p-3">
           <summary class="cursor-pointer text-xs font-semibold text-slate-200">Bulk import food JSON</summary>
@@ -378,12 +379,12 @@
           <p class="mt-1 text-xs text-slate-400">Edit gym and home exercises as JSON arrays. Templates are selected by training goal and day.</p>
         </div>
         <form id="admin-workout-form" class="grid gap-2 md:grid-cols-2">
-          <select name="goal" required class="rounded-lg border border-borderc bg-obsidian px-3 py-2 text-xs text-white">
+          <label class="admin-field">Training goal<select name="goal" required aria-label="Training goal" class="rounded-lg border border-borderc bg-obsidian px-3 py-2 text-xs text-white">
             <option value="recomp">Fat Loss &amp; Recomp</option><option value="hypertrophy">Hypertrophy</option><option value="strength">Strength</option><option value="athletic">Athletic &amp; Mobility</option><option value="isometric">Isometric Holds &amp; Core Stability</option>
-          </select>
-          <select name="day_index" required class="rounded-lg border border-borderc bg-obsidian px-3 py-2 text-xs text-white">
+          </select></label>
+          <label class="admin-field">Day<select name="day_index" required aria-label="Workout day" class="rounded-lg border border-borderc bg-obsidian px-3 py-2 text-xs text-white">
             <option value="0">Day 1</option><option value="1">Day 2</option><option value="2">Day 3</option><option value="3">Day 4</option>
-          </select>
+          </select></label>
           <label class="admin-field">Workout title<input name="title" maxlength="100" required placeholder="Workout title" aria-label="Workout title" class="rounded-lg border border-borderc bg-obsidian px-3 py-2 text-xs text-white" /></label>
           <label class="admin-field">Workout focus<input name="focus" maxlength="240" placeholder="Workout focus" aria-label="Workout focus" class="rounded-lg border border-borderc bg-obsidian px-3 py-2 text-xs text-white" /></label>
           <label class="text-xs text-slate-300">Gym exercises JSON<textarea name="gym_exercises" required class="mt-1 min-h-36 w-full rounded-lg border border-borderc bg-obsidian p-3 font-mono text-[11px] text-white" placeholder='[{"id":"new_gym_1","name":"Exercise","sets":"3 x 10","note":"Coaching cue"}]'></textarea></label>
@@ -465,19 +466,19 @@
           <p class="text-[10px] text-slate-400" data-i18n="alerts_optional">Alerts are optional. Browser permission is requested only when you test an alert.</p>
         </section>
         <div class="grid grid-cols-3 gap-2">
-          <div><label data-i18n="name" class="text-slate-400">Name</label><input id="prof-name" class="mt-0.5 w-full rounded-lg border border-borderc bg-obsidian px-2.5 py-1.5 text-white" /></div>
-          <div><label data-i18n="sex" class="text-slate-400">Sex</label><select id="prof-sex" class="mt-0.5 w-full rounded-lg border border-borderc bg-obsidian px-2 py-1.5 text-white"><option value="male" data-i18n="male">Male</option><option value="female" data-i18n="female">Female</option></select></div>
-          <div><label data-i18n="age" class="text-slate-400">Age (16+)</label><input id="prof-age" type="number" min="16" max="100" class="mt-0.5 w-full rounded-lg border border-borderc bg-obsidian px-2.5 py-1.5 text-white" /></div>
+          <div><label for="prof-name" data-i18n="name" class="text-slate-400">Name</label><input id="prof-name" class="mt-0.5 w-full rounded-lg border border-borderc bg-obsidian px-2.5 py-1.5 text-white" /></div>
+          <div><label for="prof-sex" data-i18n="sex" class="text-slate-400">Sex</label><select id="prof-sex" class="mt-0.5 w-full rounded-lg border border-borderc bg-obsidian px-2 py-1.5 text-white"><option value="male" data-i18n="male">Male</option><option value="female" data-i18n="female">Female</option></select></div>
+          <div><label for="prof-age" data-i18n="age" class="text-slate-400">Age (16+)</label><input id="prof-age" type="number" inputmode="numeric" min="16" max="100" class="mt-0.5 w-full rounded-lg border border-borderc bg-obsidian px-2.5 py-1.5 text-white" /></div>
         </div>
         <div class="grid grid-cols-3 gap-2">
-          <div><label id="lbl-weight" class="text-slate-400">Weight (kg)</label><input id="prof-weight" type="number" step="0.1" class="mt-0.5 w-full rounded-lg border border-borderc bg-obsidian px-2.5 py-1.5 text-white" /></div>
-          <div><label id="lbl-height" class="text-slate-400">Height (cm)</label><input id="prof-height" type="number" step="0.5" class="mt-0.5 w-full rounded-lg border border-borderc bg-obsidian px-2.5 py-1.5 text-white" /></div>
-          <div><label id="lbl-target" class="text-slate-400">Target (kg)</label><input id="prof-target" type="number" step="0.1" class="mt-0.5 w-full rounded-lg border border-borderc bg-obsidian px-2.5 py-1.5 text-white" /></div>
+          <div><label for="prof-weight" id="lbl-weight" class="text-slate-400">Weight (kg)</label><input id="prof-weight" type="number" inputmode="decimal" step="0.1" class="mt-0.5 w-full rounded-lg border border-borderc bg-obsidian px-2.5 py-1.5 text-white" /></div>
+          <div><label for="prof-height" id="lbl-height" class="text-slate-400">Height (cm)</label><input id="prof-height" type="number" inputmode="decimal" step="0.5" class="mt-0.5 w-full rounded-lg border border-borderc bg-obsidian px-2.5 py-1.5 text-white" /></div>
+          <div><label for="prof-target" id="lbl-target" class="text-slate-400">Target (kg)</label><input id="prof-target" type="number" inputmode="decimal" step="0.1" class="mt-0.5 w-full rounded-lg border border-borderc bg-obsidian px-2.5 py-1.5 text-white" /></div>
         </div>
         <div class="grid grid-cols-3 gap-2">
-          <div><label data-i18n="body_type" class="text-slate-400">Body Type</label><select id="prof-bodytype" class="mt-0.5 w-full rounded-lg border border-borderc bg-obsidian px-2 py-1.5 text-white"><option value="endomorph" data-i18n="endomorph">Endomorph</option><option value="mesomorph" data-i18n="mesomorph">Mesomorph</option><option value="ectomorph" data-i18n="ectomorph">Ectomorph</option></select></div>
-          <div><label data-i18n="units" class="text-slate-400">Units</label><select id="prof-units" class="mt-0.5 w-full rounded-lg border border-borderc bg-obsidian px-2 py-1.5 text-white"><option value="metric" data-i18n="metric">Metric</option><option value="imperial" data-i18n="imperial">Imperial</option></select></div>
-          <div><label data-i18n="language" class="text-slate-400">Language</label><select id="prof-lang" class="mt-0.5 w-full rounded-lg border border-borderc bg-obsidian px-2 py-1.5 text-white"><option value="en">English</option><option value="hi">हिन्दी</option><option value="es">Español</option><option value="fr">Français</option><option value="de">Deutsch</option><option value="ar">العربية</option></select></div>
+          <div><label for="prof-bodytype" data-i18n="body_type" class="text-slate-400">Body Type</label><select id="prof-bodytype" class="mt-0.5 w-full rounded-lg border border-borderc bg-obsidian px-2 py-1.5 text-white"><option value="endomorph" data-i18n="endomorph">Endomorph</option><option value="mesomorph" data-i18n="mesomorph">Mesomorph</option><option value="ectomorph" data-i18n="ectomorph">Ectomorph</option></select></div>
+          <div><label for="prof-units" data-i18n="units" class="text-slate-400">Units</label><select id="prof-units" class="mt-0.5 w-full rounded-lg border border-borderc bg-obsidian px-2 py-1.5 text-white"><option value="metric" data-i18n="metric">Metric</option><option value="imperial" data-i18n="imperial">Imperial</option></select></div>
+          <div><label for="prof-lang" data-i18n="language" class="text-slate-400">Language</label><select id="prof-lang" class="mt-0.5 w-full rounded-lg border border-borderc bg-obsidian px-2 py-1.5 text-white"><option value="en">English</option><option value="hi">हिन्दी</option><option value="es">Español</option><option value="fr">Français</option><option value="de">Deutsch</option><option value="ar">العربية</option></select></div>
         </div>
         <section class="space-y-2 rounded-xl border border-borderc bg-obsidian/50 p-3" aria-labelledby="account-data-title">
           <h4 id="account-data-title" data-i18n="account_data" class="font-bold text-white">Account &amp; Data</h4>
@@ -521,16 +522,16 @@
       </div>
       <form id="meal-edit-form" class="grid grid-cols-2 gap-2">
         <input name="name" maxlength="80" required aria-label="Food name" class="col-span-2 rounded-xl border border-borderc bg-obsidian px-3 py-2 text-xs text-white" />
-        <input name="kcal" type="number" min="0" max="6000" required aria-label="Calories" class="rounded-xl border border-borderc bg-obsidian px-3 py-2 text-xs text-white" />
-        <input name="pro" type="number" min="0" max="400" aria-label="Protein grams" class="rounded-xl border border-borderc bg-obsidian px-3 py-2 text-xs text-white" />
-        <input name="carb" type="number" min="0" max="600" aria-label="Carbohydrate grams" class="rounded-xl border border-borderc bg-obsidian px-3 py-2 text-xs text-white" />
-        <input name="fat" type="number" min="0" max="300" aria-label="Fat grams" class="rounded-xl border border-borderc bg-obsidian px-3 py-2 text-xs text-white" />
+        <input name="kcal" type="number" inputmode="numeric" min="0" max="6000" required aria-label="Calories" class="rounded-xl border border-borderc bg-obsidian px-3 py-2 text-xs text-white" />
+        <input name="pro" type="number" inputmode="numeric" min="0" max="400" aria-label="Protein grams" class="rounded-xl border border-borderc bg-obsidian px-3 py-2 text-xs text-white" />
+        <input name="carb" type="number" inputmode="numeric" min="0" max="600" aria-label="Carbohydrate grams" class="rounded-xl border border-borderc bg-obsidian px-3 py-2 text-xs text-white" />
+        <input name="fat" type="number" inputmode="numeric" min="0" max="300" aria-label="Fat grams" class="rounded-xl border border-borderc bg-obsidian px-3 py-2 text-xs text-white" />
         <button type="submit" data-i18n="save_meal" class="col-span-2 rounded-xl bg-ember px-4 py-2 text-xs font-bold text-white">Save meal</button>
       </form>
     </section>
   </div>
 
-  <div id="toast" role="status" aria-live="polite" class="fixed bottom-5 right-5 z-50 hidden items-center rounded-xl border border-mint/40 bg-surface px-4 py-2.5 text-xs font-semibold text-white shadow-xl">
+  <div id="toast" role="status" aria-live="polite" class="fixed inset-x-4 bottom-4 z-50 hidden max-w-md items-center justify-between rounded-xl border border-mint/40 bg-surface px-4 py-2.5 text-xs font-semibold text-white shadow-xl sm:inset-x-auto sm:bottom-5 sm:right-5">
     <span id="toast-msg"></span>
     <button id="toast-action" type="button" class="ml-3 hidden font-bold text-mint"></button>
   </div>
