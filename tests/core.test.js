@@ -1,8 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { escapeHtml, normalizeUsername, sanitizeImportedState } from '../src/lib/security.js';
+import { escapeHtml, normalizeMealEntry, normalizeUsername, sanitizeImportedState } from '../src/lib/security.js';
 import { calcTargets, kgToLbs, lbsToKg } from '../src/lib/macros.js';
 import { computeNeverMissTwiceStreak } from '../src/lib/streak.js';
 import { evaluatePoseRep } from '../src/lib/pose.js';
+import { getExercisePresentation, isDurationExercise } from '../src/views/workouts.js';
 import { TRANSLATIONS } from '../src/i18n/translations.js';
 import { GOAL_WORKOUT_PLANS } from '../src/data/catalog.js';
 
@@ -167,16 +168,27 @@ describe('Pose landmark visibility & i18n coverage', () => {
     expect(evaluatePoseRep(goodSq, 'squats')?.isUp).toBe(true);
   });
 
-  it('includes essential mobile UI translations for every supported locale', () => {
-    const requiredKeys = [
-      'nav_dashboard', 'nav_nutrition', 'nav_workouts', 'nav_progress',
-      'sync_copy', 'sync_copy_signed_in', 'calories', 'protein', 'carbs', 'fats',
-      'daily_anchors', 'nutrition_title', 'workouts_title', 'settings_title', 'save'
-    ];
+  it('includes complete translation key parity across all 6 supported locales', () => {
+    const enKeys = Object.keys(TRANSLATIONS.en).filter((k) => k !== 'rtl');
     for (const [locale, dict] of Object.entries(TRANSLATIONS)) {
-      for (const key of requiredKeys) {
+      for (const key of enKeys) {
         expect(dict[key], `${locale} missing ${key}`).toBeTruthy();
       }
     }
+  });
+
+  it('normalizes meal entries and resolves home workout cues', () => {
+    expect(normalizeMealEntry({ name: '  Oats  ', kcal: 420.4, pro: 32, carb: 56, fat: 7 }, '2026-12-15'))
+      .toEqual({ name: 'Oats', kcal: 420, pro: 32, carb: 56, fat: 7, date: '2026-12-15' });
+    expect(normalizeMealEntry({ name: '', kcal: 200 }, '2026-12-15')).toBeNull();
+    expect(normalizeMealEntry({ name: 'Bad', kcal: -5 }, '2026-12-15')).toBeNull();
+
+    const day1 = GOAL_WORKOUT_PLANS.recomp[0];
+    const pres = getExercisePresentation(day1.gym[0], true, day1.home);
+    expect(pres.name).toBe('Decline Pushups');
+    expect(pres.note).toBe('Feet on chair for upper chest');
+    expect(pres.sets).toBe('4 x 12');
+    expect(isDurationExercise(day1.gym[3], day1.gym[3].sets)).toBe(true);
+    expect(isDurationExercise(day1.gym[0], day1.gym[0].sets)).toBe(false);
   });
 });
