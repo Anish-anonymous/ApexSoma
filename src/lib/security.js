@@ -121,6 +121,7 @@ export function sanitizeImportedState(raw, defaultState, todayStr = getTodayStr(
   return {
     ...defaultState,
     theme: raw.theme === 'light' ? 'light' : 'dark',
+    onboardingDismissed: Boolean(raw.onboardingDismissed),
     dayType: raw.dayType === 'rest' ? 'rest' : 'training',
     eatingMode: ['standard', 'lowappetite', 'recovery'].includes(raw.eatingMode) ? raw.eatingMode : 'standard',
     workoutEnv: raw.workoutEnv === 'home' ? 'home' : 'gym',
@@ -171,6 +172,22 @@ export function sanitizeImportedState(raw, defaultState, todayStr = getTodayStr(
       sleepEnd: /^\d{2}:\d{2}$/.test(cleanNotif.sleepEnd || '') ? cleanNotif.sleepEnd : '07:00'
     }
   };
+}
+
+/**
+ * Validates and clamps a meal entry from custom forms or AI vision estimates.
+ */
+export function normalizeMealEntry(raw, todayStr = getTodayStr()) {
+  const name = String(raw?.name || '').trim().slice(0, 80);
+  const kcal = Math.round(Number(raw?.kcal));
+  const pro = Math.round(Number(raw?.pro) || 0);
+  const carb = Math.round(Number(raw?.carb) || 0);
+  const fat = Math.round(Number(raw?.fat) || 0);
+  if (!name || !Number.isFinite(kcal) || kcal < 0 || kcal > 6000
+      || pro < 0 || pro > 400 || carb < 0 || carb > 600 || fat < 0 || fat > 300) {
+    return null;
+  }
+  return { name, kcal, pro, carb, fat, date: todayStr };
 }
 
 /**
