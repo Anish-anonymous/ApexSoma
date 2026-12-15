@@ -1,0 +1,270 @@
+import { escapeHtml, getTodayStr } from '../lib/security.js';
+import { kgToLbs, lbsToKg, cmToIn, inToCm } from '../lib/macros.js';
+import { isCloudConfigured, submitContestEntry } from '../lib/supabase.js';
+import { openAccessibleModal } from '../lib/a11y.js';
+import { t, SCIENCE_CARDS_ES } from '../i18n/translations.js';
+import { SCIENCE_CARDS } from '../data/catalog.js';
+import { trackEvent } from '../lib/telemetry.js';
+
+let progressChart = null;
+let chartModulePromise = null;
+let progressRenderVersion = 0;
+
+export function convertCheckinInputs(ctx, fromUnits, toUnits) {
+  if (fromUnits === toUnits) return;
+  const weight = document.getElementById('checkin-weight');
+  const waist = document.getElementById('checkin-waist');
+  if (weight.value !== '' && Number.isFinite(Number(weight.value))) {
+    weight.value = fromUnits === 'metric' ? kgToLbs(weight.value) : lbsToKg(weight.value);
+  }
+  if (waist.value !== '' && Number.isFinite(Number(waist.value))) {
+    waist.value = fromUnits === 'metric' ? cmToIn(waist.value) : inToCm(waist.value);
+  }
+  ctx.checkinInputUnits = toUnits;
+}
+
+export async function renderProgress(ctx) {
+  const { state } = ctx;
+  const history = document.getElementById('checkin-history');
+  const sorted = [...state.checkins].sort((a, b) => a.date.localeCompare(b.date));
+  const u = state.profile.unitSystem;
+  convertCheckinInputs(ctx, ctx.checkinInputUnits, u);
+  document.getElementById('checkin-weight-label').textContent = `${t(state.profile.language, 'checkin_weight')} (${u === 'imperial' ? 'lbs' : 'kg'})`;
+  document.getElementById('checkin-waist-label').textContent = `${t(state.profile.language, 'checkin_waist')} (${u === 'imperial' ? 'in' : 'cm'})`;
+  document.getElementById('checkin-weight').min = u === 'imperial' ? '66' : '30';
+  document.getElementById('checkin-weight').max = u === 'imperial' ? '661' : '300';
+  document.getElementById('checkin-waist').min = u === 'imperial' ? '18' : '45';
+  document.getElementById('checkin-waist').max = u === 'imperial' ? '79' : '200';
+  document.getElementById('checkin-weight').step = '0.1';
+  document.getElementById('checkin-waist').step = '0.1';
+  history.innerHTML = sorted.length ? sorted.slice(-12).reverse().map((entry) => {
+    const weight = u === 'imperial' ? kgToLbs(entry.weight) : Number(entry.weight).toFixed(1);
+    const waist = entry.waist ? (u === 'imperial' ? (entry.waist / 2.54).toFixed(1) : Number(entry.waist).toFixed(1)) : null;
+    return `<div class="flex justify-between rounded-lg bg-obsidian/60 px-3 py-2"><span>${escapeHtml(entry.date)}</span><strong>${weight} ${u === 'imperial' ? 'lbs' : 'kg'}${waist ? ` · ${waist} ${u === 'imperial' ? 'in' : 'cm'} waist` : ''}</strong></div>`;
+  }).join('') : `<p class="text-slate-400">${escapeHtml(t(state.profile.language, 'no_checkins'))}</p>`;
+
+  const canvas = document.getElementById('progress-chart');
+  if (!canvas) return;
+  const renderVersion = ++progressRenderVersion;
+  try {
+    if (!chartModulePromise) chartModulePromise = import('chart.js/auto');
+    const { default: Chart } = await chartModulePromise;
+    if (renderVersion !== progressRenderVersion || canvas !== document.getElementById('progress-chart')) return;
+    const lastWeight = sorted.length ? sorted[sorted.length - 1].weight : state.profile.weight;
+    const labels = sorted.length ? sorted.map((entry) => entry.date) : [getTodayStr()];
+    const loggedWeights = sorted.length ? sorted.map((entry) => u === 'imperial' ? kgToLbs(entry.weight) : entry.weight) : [u === 'imperial' ? kgToLbs(lastWeight) : lastWeight];
+    const projectedLabels = Array.from({ length: 12 }, (_, index) => t(state.profile.language, 'week_plus', { week: index + 1 }));
+    const target = u === 'imperial' ? kgToLbs(state.profile.targetWeight) : state.profile.targetWeight;
+    const start = u === 'imperial' ? kgToLbs(lastWeight) : lastWeight;
+    const projection = Array.from({ length: 12 }, (_, index) => Number((start + ((target - start) * ((index + 1) / 12))).toFixed(1)));
+    const chartLabels = [...labels, ...projectedLabels];
+    const loggedData = [...loggedWeights, ...Array(12).fill(null)];
+    const projectionData = [...Array(Math.max(0, labels.length - 1)).fill(null), start, ...projection];
+    if (progressChart) progressChart.destroy();
+    progressChart = new Chart(canvas, {
+      type: 'line',
+      data: {
+        labels: chartLabels,
+        datasets: [
+          { label: t(state.profile.language, 'chart_logged_weight'), data: loggedData, borderColor: '#10B981', backgroundColor: '#10B981', pointRadius: 3, spanGaps: false },
+          { label: t(state.profile.language, 'chart_projection'), data: projectionData, borderColor: '#F97316', borderDash: [5, 5], pointRadius: 0, spanGaps: false },
+          { label: t(state.profile.language, 'chart_target'), data: Array(chartLabels.length).fill(target), borderColor: '#94A3B8', borderDash: [2, 4], pointRadius: 0 }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: { x: { ticks: { color: '#94A3B8', maxTicksLimit: 8 } }, y: { ticks: { color: '#94A3B8' } } },
+        plugins: { legend: { labels: { color: '#CBD5E1' } } }
+      }
+    });
+  } catch (err) {
+    ctx.toast(`Progress chart could not load: ${err instanceof Error ? err.message : 'Unexpected error'}`);
+  }
+}
+
+export function renderCalendarAndScience(ctx) {
+  const { state } = ctx;
+  const year = state.calYear;
+  const month = state.calMonth;
+  const todayStr = getTodayStr();
+  const lang = state.profile.language || 'en';
+  const locale = { en: 'en-US', es: 'es-ES', hi: 'hi-IN', fr: 'fr-FR', de: 'de-DE', ar: 'ar' }[lang] || 'en-US';
+  const monthName = new Intl.DateTimeFormat(locale, { month: 'long' }).format(new Date(year, month, 1));
+  document.getElementById('cal-month-label').textContent = `${monthName} ${year}`;
+
+  const firstDay = new Date(year, month, 1).getDay();
+  const days = new Date(year, month + 1, 0).getDate();
+  document.getElementById('calendar-weekdays').innerHTML = Array.from({ length: 7 }, (_, index) =>
+    new Intl.DateTimeFormat(locale, { weekday: 'short' }).format(new Date(2023, 0, index + 1)))
+    .map((day) => `<span class="py-1 text-center text-[10px] font-semibold text-slate-400">${escapeHtml(day)}</span>`)
+    .join('');
+  let html = '';
+  for (let b = 0; b < firstDay; b++) html += '<div class="h-10"></div>';
+  for (let d = 1; d <= days; d++) {
+    const key = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    const isToday = key === todayStr;
+    const st = state.calendarLogs[key] || '';
+    const badge = st ? t(state.profile.language, `calendar_${st}`)
+      : (key < todayStr && key >= (state.firstActivityDate || todayStr) ? t(state.profile.language, 'calendar_missed') : '');
+    const cls = st === 'gym' ? 'border-ember bg-ember/20 text-white'
+      : st === 'home' ? 'border-skyc bg-skyc/20 text-white'
+      : st === 'rest' ? 'border-mint bg-mint/15 text-white'
+      : isToday ? 'border-ember ring-2 ring-ember/50 text-white' : 'border-borderc bg-obsidian/60 text-slate-500';
+    const fullDate = new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', year: 'numeric' }).format(new Date(year, month, d));
+    html += `<button type="button" data-caldate="${key}" aria-label="${escapeHtml(`${fullDate}: ${badge || 'Not logged'}`)}" class="cal-day-btn flex h-11 flex-col items-center justify-center rounded-xl border text-xs font-bold ${cls}"><span>${d}</span><span class="text-[9px]">${badge}</span></button>`;
+  }
+  document.getElementById('calendar-grid').innerHTML = html;
+
+  const bodyTypeCards = SCIENCE_CARDS[state.profile.bodyType] || SCIENCE_CARDS.endomorph;
+  const difference = Number(state.profile.targetWeight) - Number(state.profile.weight);
+  const direction = difference < -0.5 ? 'cut' : difference > 0.5 ? 'surplus' : 'maintain';
+  let cards = bodyTypeCards;
+  if (direction !== 'surplus') {
+    cards = bodyTypeCards.filter((card) => !/surplus|hardgainer/i.test(`${card.title} ${card.body}`));
+  }
+  if (direction !== 'surplus' && cards.length < 3) {
+    cards = [...cards, ...SCIENCE_CARDS.endomorph.filter((card) => !cards.includes(card))].slice(0, 3);
+  }
+  document.getElementById('science-cards-grid').innerHTML = cards.map((card) => {
+    const localized = state.profile.language === 'es' ? SCIENCE_CARDS_ES[card.title] : null;
+    return `
+      <div class="glass-card rounded-2xl p-4 space-y-2 text-xs">
+        <div class="font-bold text-white">${escapeHtml(localized?.title || card.title)}</div>
+        <p class="text-slate-300 leading-relaxed">${escapeHtml(localized?.body || card.body)}</p>
+        <a href="${escapeHtml(card.url)}" target="_blank" rel="noopener noreferrer" class="inline-block font-semibold text-skyc hover:underline">${escapeHtml(t(state.profile.language, 'source'))}: ${escapeHtml(card.label)} &rarr;</a>
+      </div>
+    `;
+  }).join('');
+}
+
+export function renderContests(ctx) {
+  const container = document.getElementById('contests-list');
+  if (!container) return;
+  const card = document.getElementById('community-challenges-card');
+  card?.classList.toggle('hidden', ctx.previewCommunityAsGuest || !ctx.cloudSession.user || !ctx.activeContests.length);
+  if (!isCloudConfigured) {
+    container.innerHTML = '<p class="text-xs text-slate-400">Connect Supabase to load challenges.</p>';
+    return;
+  }
+  if (!ctx.activeContests.length) {
+    container.innerHTML = '<p class="text-xs text-slate-400">No active challenges right now.</p>';
+    return;
+  }
+  container.innerHTML = ctx.activeContests.map((contest) => {
+    const entered = ctx.myContestEntries.some((entry) => entry.contest_id === contest.id);
+    return `
+      <article class="rounded-xl border border-borderc bg-obsidian/60 p-4">
+        <div class="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h3 class="font-bold text-white">${escapeHtml(contest.title)}</h3>
+            <p class="mt-1 text-xs text-slate-300">${escapeHtml(contest.description)}</p>
+            <p class="mt-2 text-xs font-semibold text-mint">${escapeHtml(contest.reward)}</p>
+          </div>
+          <span class="rounded-lg border border-borderc px-2 py-1 text-[10px] text-slate-400">${entered ? 'Entry submitted' : 'Open'}</span>
+        </div>
+        ${entered ? '' : `
+          <form data-contest-entry="${escapeHtml(contest.id)}" class="mt-3 flex flex-col gap-2 sm:flex-row">
+            <input name="detail" maxlength="500" required placeholder="Share your challenge entry (max 500 characters)" aria-label="Challenge entry" class="min-w-0 flex-1 rounded-lg border border-borderc bg-surface px-3 py-2 text-xs text-white" />
+            <button type="submit" class="rounded-lg bg-ember px-4 py-2 text-xs font-bold text-white">Join challenge</button>
+          </form>
+        `}
+      </article>
+    `;
+  }).join('');
+}
+
+export function renderHallOfFame(ctx) {
+  const container = document.getElementById('hall-of-fame-list');
+  if (!container) return;
+  const card = document.getElementById('community-hof-card');
+  card?.classList.toggle('hidden', ctx.previewCommunityAsGuest || !ctx.cloudSession.user || !ctx.hallOfFameEntries.length);
+  if (!isCloudConfigured) {
+    container.innerHTML = '<p class="text-xs text-slate-400">Connect Supabase to load community recognitions.</p>';
+    return;
+  }
+  container.innerHTML = ctx.hallOfFameEntries.length ? ctx.hallOfFameEntries.map((entry) => `
+    <article class="rounded-xl border border-borderc bg-obsidian/60 p-4">
+      <div class="flex flex-wrap items-baseline justify-between gap-2">
+        <h3 class="font-bold text-white">${escapeHtml(entry.display_name)}</h3>
+        <span class="text-xs font-semibold text-skyc">@${escapeHtml(entry.username)}</span>
+      </div>
+      <p class="mt-1 text-xs font-semibold text-amberc">${escapeHtml(entry.category)}</p>
+      <p class="mt-1 text-xs text-slate-300">${escapeHtml(entry.credit)}</p>
+    </article>
+  `).join('') : '<p class="text-xs text-slate-400">No community recognitions have been added yet.</p>';
+}
+
+export function initProgressView(ctx) {
+  document.getElementById('checkin-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const units = ctx.state.profile.unitSystem;
+    const rawWeight = Number(document.getElementById('checkin-weight').value);
+    const rawWaist = Number(document.getElementById('checkin-waist').value);
+    if (!Number.isFinite(rawWeight) || rawWeight <= 0 || (rawWaist && !Number.isFinite(rawWaist))) {
+      ctx.toast('Enter valid check-in measurements.');
+      return;
+    }
+    const weight = units === 'imperial' ? lbsToKg(rawWeight) : rawWeight;
+    const waist = rawWaist ? (units === 'imperial' ? inToCm(rawWaist) : rawWaist) : null;
+    if (weight < 30 || weight > 300 || (waist !== null && (waist < 45 || waist > 200))) {
+      ctx.toast('Check-in values are outside the supported range.');
+      return;
+    }
+    const date = getTodayStr();
+    const checkin = { date, weight, waist };
+    ctx.state.checkins = [...ctx.state.checkins.filter((entry) => entry.date !== date), checkin].sort((a, b) => a.date.localeCompare(b.date));
+    ctx.state.profile.weight = weight;
+    ctx.saveState();
+    ctx.renderDashboard();
+    void renderProgress(ctx);
+    trackEvent('checkin_saved', {}, ctx.cloudSession.user?.id);
+    ctx.toast("Today's check-in saved.");
+  });
+
+  document.getElementById('calendar-grid').addEventListener('click', (e) => {
+    const btn = e.target.closest('.cal-day-btn');
+    if (!btn) return;
+    const key = btn.dataset.caldate;
+    const today = getTodayStr();
+    if (key !== today) {
+      ctx.toast('Only today can be logged to keep Never Miss Twice streaks fair.');
+      return;
+    }
+    const order = ['gym', 'home', 'rest'];
+    const next = order[(order.indexOf(ctx.state.calendarLogs[key] || '') + 1) % order.length];
+    ctx.state.calendarLogs[key] = next;
+    ctx.saveState();
+    ctx.renderDashboard();
+    renderCalendarAndScience(ctx);
+  });
+
+  document.getElementById('contests-list').addEventListener('submit', async (e) => {
+    const form = e.target.closest('form[data-contest-entry]');
+    if (!form) return;
+    e.preventDefault();
+    if (!ctx.cloudSession.user) {
+      ctx.toast('Sign in before joining a challenge.');
+      openAccessibleModal(document.getElementById('modal-auth'), document.getElementById('btn-auth-open'));
+      return;
+    }
+    const detail = new FormData(form).get('detail')?.toString().trim() || '';
+    if (!detail || detail.length > 500) {
+      ctx.toast('Write a challenge entry of 1–500 characters.');
+      return;
+    }
+    try {
+      const entry = await submitContestEntry({
+        contest_id: form.dataset.contestEntry,
+        user_id: ctx.cloudSession.user.id,
+        username: ctx.cloudSession.profile.username,
+        detail
+      });
+      ctx.myContestEntries.push(entry);
+      renderContests(ctx);
+      ctx.toast('Challenge entry submitted.');
+    } catch (err) {
+      ctx.toast(`Could not submit entry: ${err instanceof Error ? err.message : 'Unexpected error'}`);
+    }
+  });
+}

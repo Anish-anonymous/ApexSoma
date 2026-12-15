@@ -1,0 +1,267 @@
+import { escapeHtml, getTodayStr, normalizeMealEntry } from '../lib/security.js';
+import { scanMealPhoto } from '../lib/vision.js';
+import { openAccessibleModal, closeAccessibleModal } from '../lib/a11y.js';
+import { t } from '../i18n/translations.js';
+import { trackEvent } from '../lib/telemetry.js';
+
+let editingMealIndex = null;
+
+function getYesterdayStr() {
+  const dt = new Date();
+  dt.setDate(dt.getDate() - 1);
+  return getTodayStr(dt);
+}
+
+export function renderNutrition(ctx) {
+  const { state, globalFoods, cloudSession } = ctx;
+  const sel = document.getElementById('world-food-select');
+  const search = document.getElementById('food-search')?.value.trim().toLowerCase() || '';
+  const cuisineFilter = document.getElementById('food-cuisine-filter');
+  const selectedCuisine = cuisineFilter?.value || 'all';
+
+  if (cuisineFilter) {
+    const cuisines = [...new Set(globalFoods.map((food) => food.cuisine))].sort();
+    cuisineFilter.innerHTML = `<option value="all">${escapeHtml(t(state.profile.language, 'all_cuisines'))}</option>${cuisines.map((cuisine) =>
+      `<option value="${escapeHtml(cuisine)}">${escapeHtml(cuisine)}</option>`
+    ).join('')}`;
+    cuisineFilter.value = cuisines.includes(selectedCuisine) ? selectedCuisine : 'all';
+  }
+
+  const previousSelection = sel.value;
+  const visibleFoods = globalFoods
+    .map((food, index) => ({ food, index }))
+    .filter(({ food }) => (selectedCuisine === 'all' || food.cuisine === selectedCuisine)
+      && (!search || `${food.name} ${food.cuisine}`.toLowerCase().includes(search)));
+  sel.innerHTML = visibleFoods.map(({ food, index }) =>
+    `<option value="${index}">${escapeHtml(`[${food.cuisine}] ${food.name} (${food.kcal} kcal, ${food.pro}g P)`)}</option>`
+  ).join('');
+  if (visibleFoods.some(({ index }) => String(index) === previousSelection)) sel.value = previousSelection;
+  if (!visibleFoods.length) sel.innerHTML = `<option value="">${escapeHtml(t(state.profile.language, 'no_meal_matches'))}</option>`;
+
+  const today = getTodayStr();
+  const yesterday = getYesterdayStr();
+  const yesterdayMeals = state.loggedMeals.filter((meal) => meal.date === yesterday);
+
+  const recentBar = document.getElementById('recent-meals-bar');
+  if (recentBar) {
+    const cutoff = new Date();
+    cutoff.setDate(cutoff.getDate() - 7);
+    const cutoffKey = getTodayStr(cutoff);
+    const uniqueRecent = [];
+    const seenNames = new Set();
+    for (let i = state.loggedMeals.length - 1; i >= 0; i--) {
+      const m = state.loggedMeals[i];
+      if (m.date < today && m.date >= cutoffKey && !seenNames.has(m.name.toLowerCase())) {
+        seenNames.add(m.name.toLowerCase());
+        uniqueRecent.push(m);
+        if (uniqueRecent.length >= 4) break;
+      }
+    }
+    const copyBtn = yesterdayMeals.length
+      ? `<button type="button" id="btn-copy-yesterday" class="rounded-lg border border-mint/40 bg-mint/10 px-2.5 py-1.5 text-xs font-semibold text-mint">${escapeHtml(t(state.profile.language, 'copy_yesterday', { count: yesterdayMeals.length }))}</button>`
+      : '';
+    const chips = uniqueRecent.map((m, idx) =>
+      `<button type="button" data-quick-recent="${idx}" class="rounded-lg border border-borderc bg-obsidian px-2.5 py-1.5 text-xs text-slate-200 hover:border-ember">+ ${escapeHtml(m.name)} (${Number(m.kcal)} kcal)</button>`
+    ).join('');
+    recentBar.innerHTML = copyBtn || chips
+      ? `${copyBtn}${chips}`
+      : `<span class="text-xs text-slate-400">${escapeHtml(t(state.profile.language, 'no_previous_meals'))}</span>`;
+    ctx._recentUniqueMeals = uniqueRecent;
+  }
+
+  const list = document.getElementById('logged-meals-list');
+  const todayMeals = state.loggedMeals
+    .map((meal, index) => ({ meal, index }))
+    .filter(({ meal }) => meal.date === today);
+  list.innerHTML = todayMeals.length ? todayMeals.map(({ meal: m, index }) => `
+    <span class="inline-flex flex-wrap items-center gap-1.5 rounded-lg border border-borderc bg-surface px-2.5 py-1 text-xs">
+      <span>${escapeHtml(m.name)} (${Number(m.kcal)} kcal · P ${Number(m.pro)}g · C ${Number(m.carb)}g · F ${Number(m.fat)}g)</span>
+      <button type="button" data-edit-meal="${index}" class="font-semibold text-skyc">Edit</button>
+      <button type="button" data-rm-meal="${index}" aria-label="Remove ${escapeHtml(m.name)}" class="text-rosec font-bold">&times;</button>
+    </span>
+  `).join('') : `<span class="text-slate-400">${escapeHtml(t(state.profile.language, 'no_meals_today'))} ${escapeHtml(t(state.profile.language, cloudSession.user ? 'synced_meals' : 'guest_meals'))}</span>`;
+
+  const cutoff = new Date();
+  cutoff.setDate(cutoff.getDate() - 7);
+  const cutoffKey = getTodayStr(cutoff);
+  const archived = state.loggedMeals.filter((meal) => meal.date < today && meal.date >= cutoffKey);
+  const historyEl = document.getElementById('meal-history-strip');
+  if (historyEl) {
+    const byDate = archived.reduce((days, meal) => {
+      days[meal.date] = (days[meal.date] || 0) + (Number(meal.kcal) || 0);
+      return days;
+    }, {});
+    historyEl.textContent = Object.keys(byDate).sort().reverse().map((date) => `${date}: ${byDate[date]} kcal`).join(' · ')
+      || t(state.profile.language, 'no_previous_meals');
+  }
+}
+
+export function initNutritionView(ctx) {
+  document.getElementById('btn-log-world-food').addEventListener('click', () => {
+    const selectedValue = document.getElementById('world-food-select').value;
+    if (selectedValue === '') {
+      ctx.toast('Choose a matching meal before logging.');
+      return;
+    }
+    const dish = ctx.globalFoods[Number(selectedValue)];
+    if (!dish) return;
+    ctx.state.loggedMeals.push({ name: dish.name, kcal: dish.kcal, pro: dish.pro, carb: dish.carb, fat: dish.fat, date: getTodayStr() });
+    ctx.saveState();
+    ctx.renderDashboard();
+    renderNutrition(ctx);
+    trackEvent('meal_logged', { source: 'catalog' }, ctx.cloudSession.user?.id);
+    ctx.toast(`Logged ${dish.name}`);
+  });
+
+  document.getElementById('recent-meals-bar')?.addEventListener('click', (e) => {
+    if (e.target.closest('#btn-copy-yesterday')) {
+      const yesterday = getYesterdayStr();
+      const yMeals = ctx.state.loggedMeals.filter((m) => m.date === yesterday);
+      if (!yMeals.length) return;
+      const today = getTodayStr();
+      yMeals.forEach((m) => ctx.state.loggedMeals.push({ name: m.name, kcal: m.kcal, pro: m.pro, carb: m.carb, fat: m.fat, date: today }));
+      ctx.saveState();
+      ctx.renderDashboard();
+      renderNutrition(ctx);
+      trackEvent('meal_logged', { source: 'copy_yesterday', count: yMeals.length }, ctx.cloudSession.user?.id);
+      ctx.toast(t(ctx.state.profile.language, 'copied_yesterday_toast', { count: yMeals.length }));
+      return;
+    }
+    const recentBtn = e.target.closest('[data-quick-recent]');
+    if (!recentBtn) return;
+    const meal = ctx._recentUniqueMeals?.[Number(recentBtn.dataset.quickRecent)];
+    if (!meal) return;
+    ctx.state.loggedMeals.push({ name: meal.name, kcal: meal.kcal, pro: meal.pro, carb: meal.carb, fat: meal.fat, date: getTodayStr() });
+    ctx.saveState();
+    ctx.renderDashboard();
+    renderNutrition(ctx);
+    trackEvent('meal_logged', { source: 'recent_chip' }, ctx.cloudSession.user?.id);
+    ctx.toast(`Logged ${meal.name}`);
+  });
+
+  document.getElementById('logged-meals-list').addEventListener('click', (e) => {
+    const edit = e.target.closest('[data-edit-meal]');
+    if (edit) {
+      editingMealIndex = Number(edit.dataset.editMeal);
+      const meal = ctx.state.loggedMeals[editingMealIndex];
+      if (!meal) return;
+      const form = document.getElementById('meal-edit-form');
+      for (const field of ['name', 'kcal', 'pro', 'carb', 'fat']) form.elements[field].value = meal[field] ?? '';
+      openAccessibleModal(document.getElementById('modal-meal-edit'), edit);
+      return;
+    }
+    const btn = e.target.closest('[data-rm-meal]');
+    if (!btn) return;
+    ctx.state.loggedMeals.splice(Number(btn.dataset.rmMeal), 1);
+    ctx.saveState();
+    ctx.renderDashboard();
+    renderNutrition(ctx);
+  });
+
+  document.getElementById('btn-clear-meals').addEventListener('click', () => {
+    const today = getTodayStr();
+    const clearedMeals = ctx.state.loggedMeals.filter((meal) => meal.date === today);
+    if (!clearedMeals.length) return;
+    ctx.state.loggedMeals = ctx.state.loggedMeals.filter((meal) => meal.date !== today);
+    ctx.saveState();
+    ctx.renderDashboard();
+    renderNutrition(ctx);
+    ctx.toastWithAction("Today's meals cleared.", 'Undo', () => {
+      ctx.state.loggedMeals.push(...clearedMeals);
+      ctx.saveState();
+      ctx.renderDashboard();
+      renderNutrition(ctx);
+    });
+  });
+
+  document.getElementById('meal-edit-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (editingMealIndex === null || !ctx.state.loggedMeals[editingMealIndex]) return;
+    const values = new FormData(e.currentTarget);
+    const parsed = normalizeMealEntry({
+      name: values.get('name'),
+      kcal: values.get('kcal'),
+      pro: values.get('pro'),
+      carb: values.get('carb'),
+      fat: values.get('fat')
+    }, ctx.state.loggedMeals[editingMealIndex].date);
+    if (!parsed) {
+      ctx.toast('Enter a meal name and valid nutrition values within the displayed limits.');
+      return;
+    }
+    ctx.state.loggedMeals[editingMealIndex] = { ...ctx.state.loggedMeals[editingMealIndex], ...parsed };
+    editingMealIndex = null;
+    ctx.saveState();
+    ctx.renderDashboard();
+    renderNutrition(ctx);
+    closeAccessibleModal(document.getElementById('modal-meal-edit'));
+    ctx.toast('Meal updated.');
+  });
+
+  document.getElementById('btn-meal-edit-close').addEventListener('click', () => {
+    editingMealIndex = null;
+    closeAccessibleModal(document.getElementById('modal-meal-edit'));
+  });
+
+  document.getElementById('food-search').addEventListener('input', () => renderNutrition(ctx));
+  document.getElementById('food-cuisine-filter').addEventListener('change', () => renderNutrition(ctx));
+
+  document.getElementById('custom-meal-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const values = new FormData(e.currentTarget);
+    const parsed = normalizeMealEntry({
+      name: values.get('name'),
+      kcal: values.get('kcal'),
+      pro: values.get('pro'),
+      carb: values.get('carb'),
+      fat: values.get('fat')
+    }, getTodayStr());
+    if (!parsed) {
+      ctx.toast('Enter a meal name and valid nutrition values within the displayed limits.');
+      return;
+    }
+    ctx.state.loggedMeals.push(parsed);
+    e.currentTarget.reset();
+    ctx.saveState();
+    ctx.renderDashboard();
+    renderNutrition(ctx);
+    trackEvent('meal_logged', { source: 'custom' }, ctx.cloudSession.user?.id);
+    ctx.toast(`Logged ${parsed.name}.`);
+  });
+
+  document.getElementById('food-photo-input').addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const statusEl = document.getElementById('photo-scan-status');
+    if (file.size > 10 * 1024 * 1024) {
+      statusEl.textContent = 'Photo is too large (10 MB maximum). Choose a smaller image.';
+      e.target.value = '';
+      return;
+    }
+    statusEl.textContent = 'Stripping EXIF metadata & scanning...';
+    try {
+      const res = await scanMealPhoto(file);
+      const img = document.getElementById('food-photo-preview');
+      img.src = res.previewUrl;
+      img.classList.remove('hidden');
+      if (res.mode === 'ai' && res.estimate) {
+        const est = normalizeMealEntry(res.estimate, getTodayStr()) || {
+          name: 'Estimated Meal', kcal: 0, pro: 0, carb: 0, fat: 0, date: getTodayStr()
+        };
+        const conf = ['low', 'medium', 'high'].includes(res.estimate.confidence) ? res.estimate.confidence : 'medium';
+        statusEl.textContent = `AI Estimate (${conf}): ${est.name} — ${est.kcal} kcal, ${est.pro}g P`;
+        ctx.state.loggedMeals.push(est);
+        ctx.saveState();
+        ctx.renderDashboard();
+        renderNutrition(ctx);
+        trackEvent('photo_scan_used', { confidence: conf }, ctx.cloudSession.user?.id);
+      } else {
+        statusEl.textContent = res.message;
+      }
+    } catch (err) {
+      statusEl.textContent = `Photo scan failed: ${err instanceof Error ? err.message : 'Unexpected error'}`;
+    } finally {
+      e.target.value = '';
+    }
+  });
+}
