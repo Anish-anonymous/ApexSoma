@@ -375,7 +375,7 @@ export function initProgressView(ctx) {
     e.preventDefault();
     if (!ctx.cloudSession.user) {
       ctx.toast('Sign in before joining a challenge.');
-      openAccessibleModal(document.getElementById('modal-auth'), document.getElementById('btn-auth-open'));
+      openAccessibleModal(document.getElementById('modal-auth'), document.getElementById('btn-profile-open'));
       return;
     }
     const detail = new FormData(form).get('detail')?.toString().trim() || '';
