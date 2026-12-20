@@ -151,12 +151,15 @@ export function renderWorkouts(ctx) {
   const day = plan[state.activeWorkoutDay] || plan[0];
   const isGym = state.workoutEnv === 'gym' && state.profile.trainingPref !== 'home_only';
   const list = isGym ? day.gym : day.home;
-  document.getElementById('workout-day-selector').innerHTML = plan.map((item, index) => `
+  document.getElementById('workout-day-selector').innerHTML = plan.map((item, index) => {
+    const loggedToday = state.loggedWorkoutDayToday?.date === getTodayStr() && Number(state.loggedWorkoutDayToday?.dayIndex) === index;
+    return `
     <button type="button" data-wday="${index}" aria-pressed="${index === state.activeWorkoutDay}"
       class="rounded-lg border px-3 py-2 text-xs font-semibold ${index === state.activeWorkoutDay ? 'border-ember bg-ember/15 text-white' : 'border-borderc bg-obsidian/60 text-slate-300'}">
-      ${escapeHtml(item.day)} · ${escapeHtml(item.title)}
+      ${escapeHtml(item.day)} · ${escapeHtml(item.title)}${loggedToday ? ' <span class="ml-1 text-mint">✓ Today</span>' : ''}
     </button>
-  `).join('');
+  `;
+  }).join('');
   document.getElementById('active-workout-title').textContent = `${day.day}: ${day.title}`;
   document.getElementById('active-workout-focus').textContent = day.focus;
   let doneCount = 0;
@@ -217,6 +220,43 @@ export function renderWorkouts(ctx) {
   if (focusComp) focusComp.textContent = completionText;
   const focusTitle = document.getElementById('focus-mode-title');
   if (focusTitle) focusTitle.textContent = `${day.day}: ${day.title}`;
+  renderFocusExerciseCard(ctx, list, day.home, isGym);
+}
+
+let focusExIndex = 0;
+
+function renderFocusExerciseCard(ctx, list = null, homeList = [], isGym = true) {
+  const nameEl = document.getElementById('focus-exercise-name');
+  if (!nameEl) return;
+  const { state, workoutPlans } = ctx;
+  if (!list) {
+    const plan = workoutPlans[state.workoutGoal] || workoutPlans.recomp || [];
+    const day = plan[state.activeWorkoutDay] || plan[0];
+    if (!day) return;
+    isGym = state.workoutEnv === 'gym' && state.profile.trainingPref !== 'home_only';
+    list = isGym ? day.gym : day.home;
+    homeList = day.home;
+  }
+  if (!list.length) return;
+  if (focusExIndex >= list.length) focusExIndex = 0;
+  if (focusExIndex < 0) focusExIndex = list.length - 1;
+  const ex = list[focusExIndex];
+  const done = Boolean(state.completedExercises[ex.id]);
+  const substituted = isGym && ex.homeSub && state.swappedHomeSubs[ex.id];
+  const pres = getExercisePresentation(ex, substituted, homeList);
+  nameEl.textContent = pres.name;
+  const setsEl = document.getElementById('focus-exercise-sets');
+  if (setsEl) setsEl.textContent = `${pres.sets} · ${focusExIndex + 1}/${list.length}`;
+  const noteEl = document.getElementById('focus-exercise-note');
+  if (noteEl) noteEl.textContent = pres.note;
+  const doneBtn = document.getElementById('btn-focus-done');
+  if (doneBtn) {
+    doneBtn.textContent = done ? '✓ Done' : 'Mark Done';
+    doneBtn.className = done
+      ? 'rounded-xl border border-mint/50 bg-mint/15 px-3.5 py-2 text-xs font-bold text-mint'
+      : 'rounded-xl bg-mint px-3.5 py-2 text-xs font-bold text-obsidian';
+    doneBtn.dataset.focusEx = ex.id;
+  }
 }
 
 function playRestCompleteCue(soundEnabled = true) {
@@ -353,13 +393,27 @@ export function initWorkoutsView(ctx) {
   document.getElementById('btn-finish-workout').addEventListener('click', (e) => {
     if (!ctx.requireActivePlan('log completed workouts', e.currentTarget)) return;
     const today = getTodayStr();
+    const prev = ctx.state.loggedWorkoutDayToday;
+    const activeDayIdx = Number(ctx.state.activeWorkoutDay) || 0;
+    const plan = ctx.workoutPlans[ctx.state.workoutGoal] || ctx.workoutPlans.recomp || [];
+    if (prev?.date === today && Number(prev.dayIndex) === activeDayIdx) {
+      ctx.toast(`Day ${activeDayIdx + 1} is already logged today. Rotate to the next day for daily training.`);
+      return;
+    }
+    if (prev?.date === today && Number(prev.dayIndex) !== activeDayIdx) {
+      if (!window.confirm(`You already logged Day ${Number(prev.dayIndex) + 1} today. Log Day ${activeDayIdx + 1} as an extra session?`)) return;
+    }
     const env = ctx.state.workoutEnv === 'home' || ctx.state.profile.trainingPref === 'home_only' ? 'home' : 'gym';
     ctx.state.calendarLogs[today] = env;
+    ctx.state.loggedWorkoutDayToday = { date: today, dayIndex: activeDayIdx };
+    const nextIdx = plan.length > 1 ? (activeDayIdx + 1) % plan.length : activeDayIdx;
+    ctx.state.activeWorkoutDay = nextIdx;
     ctx.saveState();
     ctx.renderDashboard();
     ctx.renderCalendarAndScience();
-    trackEvent('workout_logged', { env, goal: ctx.state.workoutGoal }, ctx.cloudSession.user?.id);
-    ctx.toast('Workout logged for today.');
+    renderWorkouts(ctx);
+    trackEvent('workout_logged', { env, goal: ctx.state.workoutGoal, day: activeDayIdx + 1 }, ctx.cloudSession.user?.id);
+    ctx.toast(`Day ${activeDayIdx + 1} logged! Next up: Day ${nextIdx + 1}.`);
   });
 
   document.getElementById('rest-timer').addEventListener('click', (e) => {
@@ -404,9 +458,31 @@ export function initWorkoutsView(ctx) {
   const focusOverlay = document.getElementById('modal-workout-focus');
   document.getElementById('btn-focus-mode-open')?.addEventListener('click', () => {
     if (!focusOverlay) return;
+    const plan = ctx.workoutPlans[ctx.state.workoutGoal] || ctx.workoutPlans.recomp || [];
+    const day = plan[ctx.state.activeWorkoutDay] || plan[0];
+    const list = day ? (ctx.state.workoutEnv === 'gym' && ctx.state.profile.trainingPref !== 'home_only' ? day.gym : day.home) : [];
+    const firstUndone = list.findIndex((ex) => !ctx.state.completedExercises[ex.id]);
+    focusExIndex = firstUndone >= 0 ? firstUndone : 0;
     focusOverlay.classList.remove('hidden');
     focusOverlay.classList.add('flex');
+    renderFocusExerciseCard(ctx);
     updateRestTimer();
+  });
+  document.getElementById('btn-focus-prev')?.addEventListener('click', () => {
+    focusExIndex -= 1;
+    renderFocusExerciseCard(ctx);
+  });
+  document.getElementById('btn-focus-next')?.addEventListener('click', () => {
+    focusExIndex += 1;
+    renderFocusExerciseCard(ctx);
+  });
+  document.getElementById('btn-focus-done')?.addEventListener('click', (e) => {
+    if (!ctx.requireActivePlan('track exercises', e.currentTarget)) return;
+    const exId = e.currentTarget.dataset.focusEx;
+    if (!exId) return;
+    ctx.state.completedExercises[exId] = !ctx.state.completedExercises[exId];
+    ctx.saveState();
+    renderWorkouts(ctx);
   });
   document.getElementById('btn-focus-mode-close')?.addEventListener('click', () => {
     if (!focusOverlay) return;
@@ -501,7 +577,10 @@ export function initWorkoutsView(ctx) {
         const poseExerciseType = /\b(leg|squat|glute|lower)\b/i.test(activeDayTitle) ? 'squats' : 'upper';
         const loop = () => {
           if (trackerMode !== 'camera') return;
-          c2d.drawImage(video, 0, 0, canvas.width, canvas.height);
+          c2d.save();
+          c2d.scale(-1, 1);
+          c2d.drawImage(video, -canvas.width, 0, canvas.width, canvas.height);
+          c2d.restore();
           const result = landmarker.detectForVideo(video, performance.now());
           const lm = result?.landmarks?.[0];
           if (lm) {
