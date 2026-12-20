@@ -8,7 +8,7 @@ import {
   fetchVerifiedSession, loadCloudState, saveCloudState, fetchActiveContests,
   fetchAnnouncement, fetchFeatureFlags, fetchUserContestEntries, fetchHallOfFame,
   fetchGlobalFoods, fetchWorkoutTemplates, fetchAdminManagementReady, updateCloudUsername,
-  fetchPricingConfig, fetchUserProRequests, submitProRequest, redeemPromoCode
+  checkUsernameAvailable, fetchPricingConfig, fetchUserProRequests, submitProRequest, redeemPromoCode
 } from './lib/supabase.js';
 import { fireSmartNotification } from './lib/notifications.js';
 import { registerPWA, promptInstallPWA } from './lib/pwa.js';
@@ -782,6 +782,7 @@ async function activateCloudSession(session) {
   saveState();
   renderAll();
   await loadContests();
+  maybeOpenFirstLoginSetup();
 }
 
 function switchTab(target) {
@@ -913,6 +914,196 @@ const profModal = document.getElementById('modal-profile');
 const sosModal = document.getElementById('modal-sos');
 const authModal = document.getElementById('modal-auth');
 const upgradeModal = document.getElementById('modal-upgrade');
+const firstLoginModal = document.getElementById('modal-first-login');
+
+let setupInputUnits = 'metric';
+let setupUsernameAvailable = null;
+let profUsernameTimer = null;
+let setupUsernameTimer = null;
+let profCheckSeq = 0;
+let setupCheckSeq = 0;
+
+function bindUsernameAvailabilityChecker(inputId, statusId, getSeq, setSeq, onResult) {
+  const input = document.getElementById(inputId);
+  const statusEl = document.getElementById(statusId);
+  if (!input || !statusEl) return;
+  input.addEventListener('input', () => {
+    const raw = input.value.trim().replace(/^@/, '');
+    const currentSeq = getSeq() + 1;
+    setSeq(currentSeq);
+    if (!raw) {
+      statusEl.textContent = '3–20 letters, numbers, or underscores.';
+      statusEl.className = 'mt-1 text-[11px] text-slate-400';
+      onResult?.(null);
+      return;
+    }
+    if (!/^[A-Za-z0-9_]{3,20}$/.test(raw)) {
+      statusEl.textContent = 'Use 3–20 letters, numbers, or underscores only.';
+      statusEl.className = 'mt-1 text-[11px] text-rosec';
+      onResult?.(false);
+      return;
+    }
+    const clean = raw.toLowerCase();
+    if (ctx.cloudSession.profile?.username && clean === ctx.cloudSession.profile.username.toLowerCase()) {
+      statusEl.textContent = `✓ @${clean} is your current username.`;
+      statusEl.className = 'mt-1 text-[11px] text-mint font-semibold';
+      onResult?.(true);
+      return;
+    }
+    statusEl.textContent = 'Checking availability...';
+    statusEl.className = 'mt-1 text-[11px] text-skyc';
+    statusEl.classList.remove('hidden');
+    const timer = inputId === 'setup-username' ? setupUsernameTimer : profUsernameTimer;
+    clearTimeout(timer);
+    const nextTimer = setTimeout(async () => {
+      try {
+        const available = await checkUsernameAvailable(clean);
+        if (currentSeq !== getSeq()) return;
+        statusEl.textContent = available ? `✓ @${clean} is available` : `✕ @${clean} is already taken`;
+        statusEl.className = `mt-1 text-[11px] font-semibold ${available ? 'text-mint' : 'text-rosec'}`;
+        onResult?.(available);
+      } catch (_) {
+        if (currentSeq !== getSeq()) return;
+        statusEl.textContent = 'Could not check availability right now.';
+        statusEl.className = 'mt-1 text-[11px] text-slate-400';
+        onResult?.(null);
+      }
+    }, 350);
+    if (inputId === 'setup-username') setupUsernameTimer = nextTimer;
+    else profUsernameTimer = nextTimer;
+  });
+}
+
+bindUsernameAvailabilityChecker(
+  'setup-username', 'setup-username-status',
+  () => setupCheckSeq, (v) => { setupCheckSeq = v; },
+  (avail) => { setupUsernameAvailable = avail; }
+);
+bindUsernameAvailabilityChecker(
+  'prof-username', 'prof-username-status',
+  () => profCheckSeq, (v) => { profCheckSeq = v; }
+);
+
+function updateSetupUnitLabels(units) {
+  const imp = units === 'imperial';
+  const wLbl = document.getElementById('setup-weight-lbl');
+  const hLbl = document.getElementById('setup-height-lbl');
+  const tLbl = document.getElementById('setup-target-lbl');
+  if (wLbl) wLbl.textContent = imp ? 'Weight (lbs)' : 'Weight (kg)';
+  if (hLbl) hLbl.textContent = imp ? 'Height (in)' : 'Height (cm)';
+  if (tLbl) tLbl.textContent = imp ? 'Target (lbs)' : 'Target (kg)';
+}
+
+function maybeOpenFirstLoginSetup() {
+  if (!firstLoginModal || !ctx.cloudSession.user || !ctx.cloudSession.profile) return;
+  const s = ctx.state;
+  const isFresh = !s.onboardingDismissed && s.loggedMeals.length === 0 && s.checkins.length === 0;
+  if (!isFresh) return;
+  const imp = s.profile.unitSystem === 'imperial';
+  setupInputUnits = s.profile.unitSystem;
+  setupUsernameAvailable = true;
+  document.getElementById('setup-username').value = ctx.cloudSession.profile.username || '';
+  const st = document.getElementById('setup-username-status');
+  if (st) {
+    st.textContent = ctx.cloudSession.profile.username
+      ? `Current handle: @${ctx.cloudSession.profile.username} (edit to choose a custom one)`
+      : '3–20 letters, numbers, or underscores.';
+    st.className = 'mt-1 text-[11px] text-slate-400';
+  }
+  document.getElementById('setup-name').value = s.profile.name || '';
+  document.getElementById('setup-sex').value = s.profile.sex || 'male';
+  document.getElementById('setup-age').value = s.profile.age || 25;
+  document.getElementById('setup-bodytype').value = s.profile.bodyType || 'endomorph';
+  document.getElementById('setup-units').value = setupInputUnits;
+  document.getElementById('setup-weight').value = imp ? kgToLbs(s.profile.weight) : s.profile.weight;
+  document.getElementById('setup-height').value = imp ? cmToIn(s.profile.height) : s.profile.height;
+  document.getElementById('setup-target').value = imp ? kgToLbs(s.profile.targetWeight) : s.profile.targetWeight;
+  document.getElementById('setup-training-pref').value = s.profile.trainingPref || 'hybrid';
+  updateSetupUnitLabels(setupInputUnits);
+  openAccessibleModal(firstLoginModal, document.getElementById('btn-auth-open'));
+}
+
+document.getElementById('setup-units')?.addEventListener('change', (e) => {
+  const nextUnits = e.currentTarget.value;
+  if (nextUnits === setupInputUnits) return;
+  const fromImp = setupInputUnits === 'imperial';
+  for (const id of ['setup-weight', 'setup-target']) {
+    const inp = document.getElementById(id);
+    if (inp?.value !== '' && Number.isFinite(Number(inp.value))) {
+      inp.value = fromImp ? lbsToKg(inp.value) : kgToLbs(inp.value);
+    }
+  }
+  const hInp = document.getElementById('setup-height');
+  if (hInp?.value !== '' && Number.isFinite(Number(hInp.value))) {
+    hInp.value = fromImp ? inToCm(hInp.value) : cmToIn(hInp.value);
+  }
+  setupInputUnits = nextUnits;
+  updateSetupUnitLabels(nextUnits);
+});
+
+const skipFirstLogin = () => {
+  ctx.state.onboardingDismissed = true;
+  saveState();
+  closeAccessibleModal(firstLoginModal);
+  renderDashboard();
+};
+document.getElementById('btn-first-login-skip')?.addEventListener('click', skipFirstLogin);
+document.getElementById('btn-first-login-skip-x')?.addEventListener('click', skipFirstLogin);
+
+document.getElementById('first-login-form')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (!ctx.cloudSession.user) return;
+  let username;
+  try {
+    username = normalizeUsername(document.getElementById('setup-username').value);
+    if (username !== ctx.cloudSession.profile.username) {
+      if (setupUsernameAvailable === false) {
+        toast(`@${username} is already taken. Choose another username.`);
+        return;
+      }
+      const available = await checkUsernameAvailable(username);
+      if (!available) {
+        const st = document.getElementById('setup-username-status');
+        if (st) { st.textContent = `✕ @${username} is already taken`; st.className = 'mt-1 text-[11px] font-semibold text-rosec'; }
+        toast(`@${username} is already taken. Choose another username.`);
+        return;
+      }
+      await cloudSyncQueue;
+      await updateCloudUsername(ctx.cloudSession.user.id, username);
+      ctx.cloudSession.profile.username = username;
+    }
+  } catch (err) {
+    toast(err instanceof Error ? err.message : 'Please choose a valid username.');
+    return;
+  }
+
+  const imp = setupInputUnits === 'imperial';
+  const wKg = imp ? lbsToKg(Number(document.getElementById('setup-weight').value)) : Number(document.getElementById('setup-weight').value);
+  const hCm = imp ? inToCm(Number(document.getElementById('setup-height').value)) : Number(document.getElementById('setup-height').value);
+  const tKg = imp ? lbsToKg(Number(document.getElementById('setup-target').value)) : Number(document.getElementById('setup-target').value);
+  if (!Number.isFinite(wKg) || wKg < 30 || wKg > 300 || !Number.isFinite(hCm) || hCm < 100 || hCm > 250 || !Number.isFinite(tKg) || tKg < 30 || tKg > 250) {
+    toast('Enter valid weight, height, and target weight values.');
+    return;
+  }
+
+  ctx.state.profile.name = document.getElementById('setup-name').value.trim().slice(0, 40) || 'Athlete';
+  ctx.state.profile.sex = document.getElementById('setup-sex').value;
+  ctx.state.profile.age = Math.max(16, Math.min(100, Number(document.getElementById('setup-age').value) || 25));
+  ctx.state.profile.bodyType = document.getElementById('setup-bodytype').value;
+  ctx.state.profile.unitSystem = document.getElementById('setup-units').value;
+  ctx.state.profile.weight = wKg;
+  ctx.state.profile.height = hCm;
+  ctx.state.profile.targetWeight = tKg;
+  ctx.state.profile.trainingPref = document.getElementById('setup-training-pref').value;
+  if (ctx.state.profile.trainingPref === 'home_only') ctx.state.workoutEnv = 'home';
+  else if (ctx.state.profile.trainingPref === 'gym_only') ctx.state.workoutEnv = 'gym';
+  ctx.state.onboardingDismissed = true;
+  saveState();
+  closeAccessibleModal(firstLoginModal);
+  renderAll();
+  trackEvent('onboarding_completed', { bodyType: ctx.state.profile.bodyType, source: 'first_login' }, ctx.cloudSession.user?.id);
+  toast(`Welcome to ApexSoma, @${username}!`);
+});
 
 document.getElementById('header-plan-pill')?.addEventListener('click', (e) => {
   if (getPlanState().status === 'guest') openAccessibleModal(authModal, e.currentTarget);
@@ -1003,6 +1194,8 @@ function populateProfileInputs() {
   document.getElementById('account-details-help').textContent = cloudSession.user
     ? t(state.profile.language, 'username_help_signed_in')
     : t(state.profile.language, 'username_help_signed_out');
+  const profUserStatus = document.getElementById('prof-username-status');
+  if (profUserStatus) { profUserStatus.textContent = ''; profUserStatus.classList.add('hidden'); }
   document.getElementById('prof-name').value = state.profile.name;
   document.getElementById('prof-sex').value = state.profile.sex;
   document.getElementById('prof-age').value = state.profile.age;
@@ -1188,11 +1381,11 @@ document.getElementById('btn-signout').addEventListener('click', async () => {
   }
 });
 
-[profModal, authModal, sosModal, upgradeModal].filter(Boolean).forEach((m) => {
+[profModal, authModal, sosModal, upgradeModal, firstLoginModal].filter(Boolean).forEach((m) => {
   m.addEventListener('click', (e) => { if (e.target === m) closeAccessibleModal(m); });
 });
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') [profModal, authModal, sosModal, upgradeModal].filter(Boolean).forEach(closeAccessibleModal);
+  if (e.key === 'Escape') [profModal, authModal, sosModal, upgradeModal, firstLoginModal].filter(Boolean).forEach(closeAccessibleModal);
 });
 
 registerPWA((canInstall) => {
