@@ -751,8 +751,11 @@
           </div>
           <p class="text-[10px] text-slate-400" data-i18n="alerts_optional">Alerts are optional. Browser permission is requested only when you test an alert.</p>
         </section>
-        <div class="grid grid-cols-3 gap-2">
-          <div><label for="prof-name" data-i18n="name" class="text-slate-400">Name</label><input id="prof-name" class="mt-0.5 w-full rounded-lg border border-borderc bg-obsidian px-2.5 py-1.5 text-white" /></div>
+        <div class="grid grid-cols-2 gap-2">
+          <div><label for="prof-name" data-i18n="name" class="text-slate-400">Name</label><input id="prof-name" maxlength="40" class="mt-0.5 w-full rounded-lg border border-borderc bg-obsidian px-2.5 py-1.5 text-white" /></div>
+          <div><label for="prof-phone" class="text-slate-400">Phone (optional)</label><input id="prof-phone" type="tel" autocomplete="tel" maxlength="24" placeholder="+91 98765 43210" class="mt-0.5 w-full rounded-lg border border-borderc bg-obsidian px-2.5 py-1.5 text-white" /></div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
           <div><label for="prof-sex" data-i18n="sex" class="text-slate-400">Sex</label><select id="prof-sex" class="mt-0.5 w-full rounded-lg border border-borderc bg-obsidian px-2 py-1.5 text-white"><option value="male" data-i18n="male">Male</option><option value="female" data-i18n="female">Female</option></select></div>
           <div><label for="prof-age" data-i18n="age" class="text-slate-400">Age (16+)</label><input id="prof-age" type="number" inputmode="numeric" min="16" max="100" class="mt-0.5 w-full rounded-lg border border-borderc bg-obsidian px-2.5 py-1.5 text-white" /></div>
         </div>
@@ -792,6 +795,10 @@
       <p id="auth-modal-description" data-i18n="auth_description" class="text-slate-300">Sign in with Google or an email code to sync across devices.</p>
       <button type="button" id="btn-google-oauth" data-i18n="continue_google" class="w-full rounded-xl bg-white py-2.5 font-bold text-slate-900">Continue with Google</button>
       <form id="otp-form" class="space-y-2">
+        <div id="otp-optional-fields" class="space-y-2">
+          <input id="otp-name" type="text" autocomplete="name" maxlength="40" placeholder="Full name (optional for new accounts)" aria-label="Full name" class="w-full rounded-xl border border-borderc bg-obsidian px-3 py-2 text-white" />
+          <input id="otp-phone" type="tel" autocomplete="tel" maxlength="24" placeholder="Phone number (optional)" aria-label="Phone number" class="w-full rounded-xl border border-borderc bg-obsidian px-3 py-2 text-white" />
+        </div>
         <input id="otp-email" type="email" autocomplete="email" data-i18n-placeholder="email_address" data-i18n-aria-label="email_address" placeholder="Email address" aria-label="Email address" class="w-full rounded-xl border border-borderc bg-obsidian px-3 py-2 text-white" required />
         <input id="otp-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" data-i18n-placeholder="otp_placeholder" placeholder="Enter 6-digit code" aria-label="6-digit login code" class="hidden w-full rounded-xl border border-skyc bg-obsidian px-3 py-2 text-center font-mono text-white" />
         <button id="btn-otp-submit" type="submit" data-i18n="send_login_code" class="w-full rounded-xl bg-ember py-2 font-bold text-white">Send login code</button>
@@ -936,8 +943,11 @@
           <p id="setup-username-status" aria-live="polite" class="text-[11px] text-slate-400">3–20 letters, numbers, or underscores.</p>
         </div>
         <div class="grid grid-cols-2 gap-2.5">
-          <label class="col-span-2 text-slate-300">Display name
+          <label class="text-slate-300">Display name
             <input id="setup-name" maxlength="40" required placeholder="Your name" class="mt-1 w-full rounded-lg border border-borderc bg-obsidian px-3 py-2 text-xs text-white" />
+          </label>
+          <label class="text-slate-300">Phone (optional)
+            <input id="setup-phone" type="tel" autocomplete="tel" maxlength="24" placeholder="+91 98765 43210" class="mt-1 w-full rounded-lg border border-borderc bg-obsidian px-3 py-2 text-xs text-white" />
           </label>
           <label class="text-slate-300">Sex
             <select id="setup-sex" class="mt-1 w-full rounded-lg border border-borderc bg-obsidian px-2.5 py-2 text-xs text-white">
