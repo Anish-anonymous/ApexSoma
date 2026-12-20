@@ -64,9 +64,9 @@ export async function renderProgress(ctx) {
   try {
     if (!chartModulePromise) {
       chartModulePromise = import('chart.js').then(({
-        Chart, LineController, LineElement, PointElement, LinearScale, CategoryScale, Legend, Tooltip
+        Chart, LineController, LineElement, PointElement, LinearScale, CategoryScale, Legend, Tooltip, Filler
       }) => {
-        Chart.register(LineController, LineElement, PointElement, LinearScale, CategoryScale, Legend, Tooltip);
+        Chart.register(LineController, LineElement, PointElement, LinearScale, CategoryScale, Legend, Tooltip, Filler);
         return { default: Chart };
       });
     }
@@ -98,14 +98,81 @@ export async function renderProgress(ctx) {
     const loggedData = [...loggedWeights, ...Array(12).fill(null)];
     const projectionData = [...Array(Math.max(0, labels.length - 1)).fill(null), start, ...projection];
     if (progressChart) progressChart.destroy();
+    const chartCtx = canvas.getContext('2d');
+    const makeGradient = (r, g, b) => {
+      const grad = chartCtx.createLinearGradient(0, 0, 0, canvas.clientHeight || 240);
+      grad.addColorStop(0, `rgba(${r}, ${g}, ${b}, 0.22)`);
+      grad.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
+      return grad;
+    };
+    const loggedFill = makeGradient(16, 185, 129);
+    const projFill = makeGradient(249, 115, 22);
+    const uLbl = u === 'imperial' ? 'lbs' : 'kg';
+    const startIdx = 0;
+    const goalIdx = chartLabels.length - 1;
+    const startVal = loggedWeights[0];
+    const milestonePinsPlugin = {
+      id: 'milestonePins',
+      afterDatasetsDraw(chart) {
+        const { ctx: c, scales } = chart;
+        const xScale = scales.x;
+        const yScale = scales.y;
+        if (!xScale || !yScale) return;
+        const drawPin = (x, y, label, color, alignLeft = false) => {
+          c.save();
+          c.fillStyle = color;
+          c.beginPath();
+          c.arc(x, y, 4.5, 0, Math.PI * 2);
+          c.fill();
+          c.font = 'bold 10px Inter, system-ui, sans-serif';
+          const textW = c.measureText(label).width;
+          const bx = Math.max(4, Math.min(chart.width - textW - 12, alignLeft ? x - textW - 10 : x + 6));
+          const by = Math.max(16, y - 16);
+          c.fillStyle = 'rgba(15, 23, 42, 0.88)';
+          c.fillRect(bx, by - 9, textW + 8, 15);
+          c.strokeStyle = color;
+          c.lineWidth = 1;
+          c.strokeRect(bx, by - 9, textW + 8, 15);
+          c.fillStyle = '#F8FAFC';
+          c.fillText(label, bx + 4, by + 2);
+          c.restore();
+        };
+        if (Number.isFinite(startVal)) {
+          drawPin(xScale.getPixelForValue(startIdx), yScale.getPixelForValue(startVal), `Start: ${startVal} ${uLbl}`, '#10B981', false);
+        }
+        if (Number.isFinite(Number(target))) {
+          drawPin(xScale.getPixelForValue(goalIdx), yScale.getPixelForValue(target), `Goal: ${target} ${uLbl}`, '#F97316', true);
+        }
+      }
+    };
     progressChart = new Chart(canvas, {
       type: 'line',
       data: {
         labels: chartLabels,
         datasets: [
-          { label: t(state.profile.language, 'chart_logged_weight'), data: loggedData, borderColor: '#10B981', backgroundColor: '#10B981', pointRadius: 3, spanGaps: false },
-          { label: t(state.profile.language, 'chart_projection'), data: projectionData, borderColor: '#F97316', borderDash: [5, 5], pointRadius: 0, spanGaps: false },
-          { label: t(state.profile.language, 'chart_target'), data: Array(chartLabels.length).fill(target), borderColor: '#94A3B8', borderDash: [2, 4], pointRadius: 0 }
+          {
+            label: t(state.profile.language, 'chart_logged_weight'),
+            data: loggedData,
+            borderColor: '#10B981',
+            backgroundColor: loggedFill,
+            fill: true,
+            tension: 0.3,
+            pointRadius: 3.5,
+            pointBackgroundColor: '#10B981',
+            spanGaps: false
+          },
+          {
+            label: t(state.profile.language, 'chart_projection'),
+            data: projectionData,
+            borderColor: '#F97316',
+            backgroundColor: projFill,
+            fill: true,
+            tension: 0.2,
+            borderDash: [5, 5],
+            pointRadius: 0,
+            spanGaps: false
+          },
+          { label: t(state.profile.language, 'chart_target'), data: Array(chartLabels.length).fill(target), borderColor: '#94A3B8', borderDash: [2, 4], pointRadius: 0, fill: false }
         ]
       },
       options: {
@@ -113,7 +180,8 @@ export async function renderProgress(ctx) {
         maintainAspectRatio: false,
         scales: { x: { ticks: { color: '#94A3B8', maxTicksLimit: 8 } }, y: { ticks: { color: '#94A3B8' } } },
         plugins: { legend: { labels: { color: '#CBD5E1' } } }
-      }
+      },
+      plugins: [milestonePinsPlugin]
     });
   } catch (err) {
     ctx.toast(`Progress chart could not load: ${err instanceof Error ? err.message : 'Unexpected error'}`);
