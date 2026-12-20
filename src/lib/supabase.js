@@ -165,7 +165,9 @@ export async function saveCloudState(userId, username, state, today) {
       workoutDate: state.workoutDate,
       firstActivityDate: state.firstActivityDate,
       soundEnabled: state.soundEnabled,
-      onboardingDismissed: Boolean(state.onboardingDismissed)
+      onboardingDismissed: Boolean(state.onboardingDismissed),
+      tourCompleted: Boolean(state.tourCompleted),
+      loggedWorkoutDayToday: state.loggedWorkoutDayToday || null
     }
   }, { onConflict: 'user_id' }));
 
@@ -535,21 +537,33 @@ export async function saveAnnouncement(announcement) {
 }
 
 export async function fetchRecentAnalyticsSummary() {
-  if (!supabase) return [];
+  if (!supabase) return { totals: [], details: {}, recent: [] };
   const since = new Date(Date.now() - 7 * 86400_000).toISOString();
   const { data, error } = await supabase
     .from('analytics_events')
-    .select('event_name')
+    .select('event_name, props, created_at')
     .gte('created_at', since)
+    .order('created_at', { ascending: false })
     .limit(1000);
-  if (error) return [];
+  if (error) return { totals: [], details: {}, recent: [] };
   const counts = {};
+  const details = {};
   for (const row of data || []) {
     counts[row.event_name] = (counts[row.event_name] || 0) + 1;
+    if (row.props && typeof row.props === 'object') {
+      const entries = Object.entries(row.props).slice(0, 3);
+      if (entries.length) {
+        const key = entries.map(([k, v]) => `${k}: ${v}`).join(', ');
+        if (!details[row.event_name]) details[row.event_name] = {};
+        details[row.event_name][key] = (details[row.event_name][key] || 0) + 1;
+      }
+    }
   }
-  return Object.entries(counts)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 8);
+  return {
+    totals: Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 8),
+    details,
+    recent: (data || []).slice(0, 15)
+  };
 }
 
 export async function uploadContestImage(scope, ownerId, { blob, ext, contentType }) {
@@ -603,8 +617,10 @@ export async function submitProRequest({ userId, username, planChoice, note }) {
     user_id: userId,
     username,
     plan_choice: planChoice === 'annual' ? 'annual' : 'monthly',
-    note: String(note || '').trim().slice(0, 160)
+    note: String(note || '').trim().slice(0, 160),
+    status: 'pending'
   }).select('id, user_id, username, plan_choice, note, status, created_at').single();
+  if (error?.code === '23505') throw new Error('You already have a pending Pro activation request.');
   if (error) throw error;
   return data;
 }
