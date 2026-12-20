@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0B0F17" />
+  <title>Privacy Policy — ApexSoma</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: Inter, system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at 12% 0%, rgba(249,115,22,0.12), transparent 42%), #0B0F17;
+      color: #E2E8F0;
+      line-height: 1.6;
+    }
+    main { max-width: 720px; margin: 0 auto; padding: 32px 20px 56px; }
+    .card {
+      background: rgba(19, 25, 38, 0.92);
+      border: 1px solid rgba(255,255,255,0.09);
+      border-radius: 18px;
+      padding: 28px 24px;
+    }
+    a { color: #38BDF8; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    h1 { margin: 0 0 6px; font-size: 1.65rem; color: #FFFFFF; }
+    h2 { margin: 24px 0 8px; font-size: 1.05rem; color: #FFFFFF; }
+    p, li { font-size: 0.92rem; color: #CBD5E1; }
+    ul { padding-left: 1.2rem; margin: 8px 0; }
+    .meta { font-size: 0.8rem; color: #94A3B8; margin-bottom: 18px; }
+    .back { display: inline-block; margin-bottom: 16px; font-size: 0.85rem; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <main>
+    <a class="back" href="./">&larr; Back to ApexSoma</a>
+    <article class="card">
+      <h1>Privacy Policy</h1>
+      <p class="meta">Effective date: December 2026 &bull; Contact: <strong>privacy@apexsoma.app</strong></p>
+
+      <p>ApexSoma collects only the information needed to personalize your fitness targets, sync your account, and run optional community contests. This policy applies to the ApexSoma web app and installable PWA.</p>
+
+      <h2>1. Data We Collect</h2>
+      <ul>
+        <li><strong>Account info:</strong> Email address (via Google OAuth or Email OTP) and your chosen public username (<code>@handle</code>).</li>
+        <li><strong>Fitness profile &amp; logs:</strong> Display name, sex, age (16+), weight, height, target weight, body type, meals, workouts, daily habits, and optional body check-ins.</li>
+        <li><strong>Trial integrity:</strong> A normalized version of your email is stored server-side solely to prevent duplicate 7-day free trial resets.</li>
+        <li><strong>Meal photos &amp; camera:</strong> Meal photos are resized and stripped of EXIF/location metadata in your browser before being sent to our AI estimator. Meal photos are not permanently stored. Posture Camera video runs locally in your browser via MediaPipe and is never uploaded.</li>
+        <li><strong>Contest submissions:</strong> Optional work attachments and, only if you are selected as a winner, an optional Hall of Fame portrait photo.</li>
+      </ul>
+
+      <h2>2. How We Use Your Data</h2>
+      <ul>
+        <li>Calculate adaptive calorie, macro, and workout recommendations.</li>
+        <li>Sync your progress securely across devices via Supabase with Row-Level Security (RLS).</li>
+        <li>Prevent abuse of free trials, promo codes, and community contests.</li>
+        <li>Measure anonymized feature usage counts (e.g., tab views, scan success/failure) to improve stability.</li>
+      </ul>
+
+      <h2>3. Data Sharing &amp; Storage</h2>
+      <p>We do <strong>not</strong> sell your personal data. Data is processed by infrastructure providers required to operate the app: Supabase (authentication, database, storage), Google (OAuth sign-in and Gemini meal estimation API), and GitHub Pages (static hosting).</p>
+
+      <h2>4. Your Controls &amp; Deletion</h2>
+      <ul>
+        <li><strong>Export:</strong> Download a JSON copy of your fitness data anytime from Settings &rarr; Account &amp; Data.</li>
+        <li><strong>Guest mode:</strong> Without signing in, your logs stay solely in your browser's local storage.</li>
+        <li><strong>Account deletion:</strong> Email <a href="mailto:privacy@apexsoma.app">privacy@apexsoma.app</a> from your registered email to request deletion of your account and synced data.</li>
+      </ul>
+
+      <h2>5. Age Requirement &amp; Updates</h2>
+      <p>ApexSoma is intended for users aged <strong>16 and older</strong>. If we update this policy, we will post the revised version on this page with an updated effective date.</p>
+    </article>
+  </main>
+</body>
+</html>
