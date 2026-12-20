@@ -1,6 +1,8 @@
 import { escapeHtml, getTodayStr } from '../lib/security.js';
 import { kgToLbs, lbsToKg, cmToIn, inToCm } from '../lib/macros.js';
-import { isCloudConfigured, submitContestEntry } from '../lib/supabase.js';
+import { isCloudConfigured, submitContestEntry, uploadContestImage, uploadWinnerHofPhoto } from '../lib/supabase.js';
+import { compressContestImage } from '../lib/media.js';
+import { getBadgeMeta, sanitizeBadges } from '../lib/plan.js';
 import { openAccessibleModal } from '../lib/a11y.js';
 import { t, SCIENCE_CARDS_ES } from '../i18n/translations.js';
 import { SCIENCE_CARDS } from '../data/catalog.js';
@@ -9,6 +11,19 @@ import { trackEvent } from '../lib/telemetry.js';
 let progressChart = null;
 let chartModulePromise = null;
 let progressRenderVersion = 0;
+let selectedContestCategory = 'all';
+
+const CATEGORY_LABELS = {
+  design: 'Designers',
+  development: 'Developers',
+  fitness: 'Fitness',
+  community: 'Community'
+};
+
+function safeHttpUrl(url) {
+  const raw = String(url || '').trim();
+  return /^https?:\/\//i.test(raw) ? raw : '';
+}
 
 export function convertCheckinInputs(ctx, fromUnits, toUnits) {
   if (fromUnits === toUnits) return;
@@ -149,33 +164,90 @@ export function renderContests(ctx) {
   const container = document.getElementById('contests-list');
   if (!container) return;
   const card = document.getElementById('community-challenges-card');
-  card?.classList.toggle('hidden', ctx.previewCommunityAsGuest || !ctx.cloudSession.user || !ctx.activeContests.length);
+  const contests = ctx.activeContests || [];
+  card?.classList.toggle('hidden', Boolean(ctx.previewCommunityAsGuest) || !contests.length);
   if (!isCloudConfigured) {
     container.innerHTML = '<p class="text-xs text-slate-400">Connect Supabase to load challenges.</p>';
     return;
   }
-  if (!ctx.activeContests.length) {
+  if (!contests.length) {
     container.innerHTML = '<p class="text-xs text-slate-400">No active challenges right now.</p>';
     return;
   }
-  container.innerHTML = ctx.activeContests.map((contest) => {
-    const entered = ctx.myContestEntries.some((entry) => entry.contest_id === contest.id);
+
+  document.querySelectorAll('#contest-category-filter [data-contest-cat]').forEach((btn) => {
+    const active = btn.dataset.contestCat === selectedContestCategory;
+    btn.classList.toggle('active', active);
+    btn.classList.toggle('text-white', active);
+    btn.classList.toggle('text-slate-300', !active);
+    btn.setAttribute('aria-pressed', String(active));
+  });
+
+  const filtered = contests.filter((contest) =>
+    selectedContestCategory === 'all' || (contest.category || 'community') === selectedContestCategory);
+
+  if (!filtered.length) {
+    container.innerHTML = '<p class="text-xs text-slate-400">No active contests in this category right now.</p>';
+    return;
+  }
+
+  const hofByEntryId = new Map(
+    (ctx.hallOfFameEntries || []).filter((item) => item.contest_entry_id).map((item) => [item.contest_entry_id, item])
+  );
+
+  container.innerHTML = filtered.map((contest) => {
+    const myEntry = ctx.myContestEntries.find((entry) => entry.contest_id === contest.id);
+    const catSlug = CATEGORY_LABELS[contest.category] ? contest.category : 'community';
+    const catLabel = CATEGORY_LABELS[catSlug];
+    const attachmentUrl = safeHttpUrl(myEntry?.attachment_url);
+    const statusLabel = myEntry ? (myEntry.status || 'pending').toUpperCase() : 'OPEN';
+    const isWinner = myEntry?.status === 'winner';
+    const winnerHof = myEntry ? hofByEntryId.get(myEntry.id) : null;
+    const hasWinnerPhoto = Boolean(safeHttpUrl(winnerHof?.photo_url));
+
     return `
-      <article class="rounded-xl border border-borderc bg-obsidian/60 p-4">
+      <article class="rounded-xl border ${isWinner ? 'border-mint/50 bg-mint/10' : 'border-borderc bg-obsidian/60'} p-4 space-y-2.5">
         <div class="flex flex-wrap items-start justify-between gap-2">
-          <div>
-            <h3 class="font-bold text-white">${escapeHtml(contest.title)}</h3>
+          <div class="min-w-0 flex-1">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="rounded-full border border-skyc/40 bg-skyc/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-skyc">${escapeHtml(catLabel)}</span>
+              <h3 class="font-bold text-white">${escapeHtml(contest.title)}</h3>
+            </div>
             <p class="mt-1 text-xs text-slate-300">${escapeHtml(contest.description)}</p>
             <p class="mt-2 text-xs font-semibold text-mint">${escapeHtml(contest.reward)}</p>
           </div>
-          <span class="rounded-lg border border-borderc px-2 py-1 text-[10px] text-slate-400">${entered ? 'Entry submitted' : 'Open'}</span>
+          <span class="rounded-lg border ${isWinner ? 'border-mint/50 text-mint' : 'border-borderc text-slate-400'} px-2 py-1 text-[10px] font-bold">${escapeHtml(statusLabel)}</span>
         </div>
-        ${entered ? '' : `
-          <form data-contest-entry="${escapeHtml(contest.id)}" class="mt-3 flex flex-col gap-2 sm:flex-row">
-            <input name="detail" maxlength="500" required placeholder="Share your challenge entry (max 500 characters)" aria-label="Challenge entry" class="min-w-0 flex-1 rounded-lg border border-borderc bg-surface px-3 py-2 text-xs text-white" />
-            <button type="submit" class="rounded-lg bg-ember px-4 py-2 text-xs font-bold text-white">Join challenge</button>
+        ${!ctx.cloudSession.user ? `
+          <div class="pt-1">
+            <button type="button" data-contest-signin class="rounded-lg bg-ember px-4 py-2 text-xs font-bold text-white">Sign in with Email to Enter</button>
+          </div>
+        ` : (!myEntry ? `
+          <form data-contest-entry="${escapeHtml(contest.id)}" class="mt-2 space-y-2">
+            <div class="flex flex-col gap-2 sm:flex-row">
+              <input name="detail" maxlength="500" required placeholder="Share your submission summary, portfolio, Figma or repo URL (max 500 chars)" aria-label="Challenge entry" class="min-w-0 flex-1 rounded-lg border border-borderc bg-surface px-3 py-2 text-xs text-white" />
+              <button type="submit" class="rounded-lg bg-ember px-4 py-2 text-xs font-bold text-white">Join contest</button>
+            </div>
+            <label class="inline-flex cursor-pointer flex-wrap items-center gap-2 rounded-lg border border-borderc bg-surface/60 px-3 py-1.5 text-[11px] text-slate-300">
+              <span>Attach work preview (optional image, max 3 MB)</span>
+              <input name="attachment" type="file" accept="image/png,image/jpeg,image/webp" class="max-w-full text-[11px] text-slate-400" />
+            </label>
           </form>
-        `}
+        ` : `
+          <div class="rounded-lg border border-borderc bg-surface/60 p-3 text-xs text-slate-300 space-y-2">
+            <p class="break-words"><strong class="text-white">Your submission:</strong> ${escapeHtml(myEntry.detail)}</p>
+            ${attachmentUrl ? `<a href="${escapeHtml(attachmentUrl)}" target="_blank" rel="noopener noreferrer" class="inline-block font-semibold text-skyc hover:underline">View uploaded attachment &rarr;</a>` : ''}
+            ${isWinner ? `
+              <div class="rounded-lg border border-mint/40 bg-mint/10 p-2.5 space-y-1.5">
+                <p class="font-bold text-mint">${hasWinnerPhoto ? 'Winner! Your Hall of Fame portrait is live below.' : 'Congrats — you were selected! Upload your Hall of Fame portrait photo:'}</p>
+                <label class="inline-flex cursor-pointer flex-wrap items-center gap-2 rounded-lg bg-mint px-3 py-1.5 text-[11px] font-bold text-obsidian">
+                  <span>${hasWinnerPhoto ? 'Replace Hall of Fame photo' : 'Upload portrait photo'}</span>
+                  <input type="file" accept="image/png,image/jpeg,image/webp" data-winner-portrait="${escapeHtml(myEntry.id)}" class="sr-only" />
+                </label>
+              </div>
+            ` : ''}
+          </div>
+        `)}
       </article>
     `;
   }).join('');
@@ -185,26 +257,43 @@ export function renderHallOfFame(ctx) {
   const container = document.getElementById('hall-of-fame-list');
   if (!container) return;
   const card = document.getElementById('community-hof-card');
-  card?.classList.toggle('hidden', ctx.previewCommunityAsGuest || !ctx.cloudSession.user || !ctx.hallOfFameEntries.length);
+  const entries = ctx.hallOfFameEntries || [];
+  card?.classList.toggle('hidden', Boolean(ctx.previewCommunityAsGuest) || !entries.length);
   if (!isCloudConfigured) {
     container.innerHTML = '<p class="text-xs text-slate-400">Connect Supabase to load community recognitions.</p>';
     return;
   }
-  container.innerHTML = ctx.hallOfFameEntries.length ? ctx.hallOfFameEntries.map((entry) => `
-    <article class="rounded-xl border border-borderc bg-obsidian/60 p-4">
-      <div class="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 class="font-bold text-white">${escapeHtml(entry.display_name)}</h3>
-        <span class="text-xs font-semibold text-skyc">@${escapeHtml(entry.username)}</span>
-      </div>
-      <p class="mt-1 text-xs font-semibold text-amberc">${escapeHtml(entry.category)}</p>
-      <p class="mt-1 text-xs text-slate-300">${escapeHtml(entry.credit)}</p>
-    </article>
-  `).join('') : '<p class="text-xs text-slate-400">No community recognitions have been added yet.</p>';
+  container.innerHTML = entries.length ? entries.map((entry) => {
+    const photoUrl = safeHttpUrl(entry.photo_url);
+    const initial = escapeHtml((entry.display_name || entry.username || 'A').trim().charAt(0).toUpperCase() || 'A');
+    const badgeHtml = sanitizeBadges(entry.badges).map((slug) => {
+      const meta = getBadgeMeta(slug);
+      return meta ? `<span class="rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${meta.tone}">${escapeHtml(meta.label)}</span>` : '';
+    }).join('');
+    return `
+      <article class="flex items-start gap-3 rounded-xl border border-borderc bg-obsidian/60 p-4">
+        ${photoUrl
+          ? `<img src="${escapeHtml(photoUrl)}" alt="${escapeHtml(entry.display_name)}" width="48" height="48" loading="lazy" class="h-12 w-12 shrink-0 rounded-full border border-borderc object-cover" />`
+          : `<div aria-hidden="true" class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-borderc bg-surface text-sm font-extrabold text-skyc">${initial}</div>`
+        }
+        <div class="min-w-0 flex-1">
+          <div class="flex flex-wrap items-baseline justify-between gap-2">
+            <h3 class="font-bold text-white">${escapeHtml(entry.display_name)}</h3>
+            <span class="text-xs font-semibold text-skyc">@${escapeHtml(entry.username)}</span>
+          </div>
+          ${badgeHtml ? `<div class="mt-1 flex flex-wrap gap-1">${badgeHtml}</div>` : ''}
+          <p class="mt-1 text-xs font-semibold text-amberc">${escapeHtml(entry.category)}</p>
+          <p class="mt-1 break-words text-xs text-slate-300">${escapeHtml(entry.credit)}</p>
+        </div>
+      </article>
+    `;
+  }).join('') : '<p class="text-xs text-slate-400">No community recognitions have been added yet.</p>';
 }
 
 export function initProgressView(ctx) {
   document.getElementById('checkin-form').addEventListener('submit', (e) => {
     e.preventDefault();
+    if (!ctx.requireActivePlan('save body check-ins', e.currentTarget)) return;
     const units = ctx.state.profile.unitSystem;
     const rawWeight = Number(document.getElementById('checkin-weight').value);
     const rawWaist = Number(document.getElementById('checkin-waist').value);
@@ -232,6 +321,7 @@ export function initProgressView(ctx) {
   document.getElementById('calendar-grid').addEventListener('click', (e) => {
     const btn = e.target.closest('.cal-day-btn');
     if (!btn) return;
+    if (!ctx.requireActivePlan('log calendar days', btn)) return;
     const key = btn.dataset.caldate;
     const today = getTodayStr();
     if (key !== today) {
@@ -244,6 +334,39 @@ export function initProgressView(ctx) {
     ctx.saveState();
     ctx.renderDashboard();
     renderCalendarAndScience(ctx);
+  });
+
+  document.getElementById('contest-category-filter')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-contest-cat]');
+    if (!btn) return;
+    selectedContestCategory = btn.dataset.contestCat || 'all';
+    renderContests(ctx);
+  });
+
+  document.getElementById('contests-list').addEventListener('click', (e) => {
+    const signInBtn = e.target.closest('[data-contest-signin]');
+    if (!signInBtn) return;
+    openAccessibleModal(document.getElementById('modal-auth'), signInBtn);
+  });
+
+  document.getElementById('contests-list').addEventListener('change', async (e) => {
+    const input = e.target.closest('[data-winner-portrait]');
+    if (!input) return;
+    const file = input.files?.[0];
+    if (!file || !ctx.cloudSession.user) return;
+    const entryId = input.dataset.winnerPortrait;
+    try {
+      ctx.toast('Compressing & uploading Hall of Fame photo...');
+      const compressed = await compressContestImage(file, 900);
+      const url = await uploadContestImage('winners', ctx.cloudSession.user.id, compressed);
+      await uploadWinnerHofPhoto(entryId, url);
+      await Promise.all([ctx.loadHallOfFame(), ctx.loadContests()]);
+      ctx.toast('Hall of Fame photo updated!');
+    } catch (err) {
+      ctx.toast(`Could not upload portrait: ${err instanceof Error ? err.message : 'Unexpected error'}`);
+    } finally {
+      input.value = '';
+    }
   });
 
   document.getElementById('contests-list').addEventListener('submit', async (e) => {
@@ -260,16 +383,25 @@ export function initProgressView(ctx) {
       ctx.toast('Write a challenge entry of 1–500 characters.');
       return;
     }
+    const fileInput = form.elements.attachment;
+    const attachmentFile = fileInput?.files?.[0] || null;
     try {
+      let attachmentUrl = null;
+      if (attachmentFile) {
+        ctx.toast('Uploading preview image...');
+        const compressed = await compressContestImage(attachmentFile, 1200);
+        attachmentUrl = await uploadContestImage('entries', ctx.cloudSession.user.id, compressed);
+      }
       const entry = await submitContestEntry({
         contest_id: form.dataset.contestEntry,
         user_id: ctx.cloudSession.user.id,
         username: ctx.cloudSession.profile.username,
-        detail
+        detail,
+        ...(attachmentUrl ? { attachment_url: attachmentUrl } : {})
       });
       ctx.myContestEntries.push(entry);
       renderContests(ctx);
-      ctx.toast('Challenge entry submitted.');
+      ctx.toast('Contest entry submitted.');
     } catch (err) {
       ctx.toast(`Could not submit entry: ${err instanceof Error ? err.message : 'Unexpected error'}`);
     }
