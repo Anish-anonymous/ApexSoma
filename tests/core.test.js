@@ -4,6 +4,11 @@ import { calcTargets, kgToLbs, lbsToKg } from '../src/lib/macros.js';
 import { computeNeverMissTwiceStreak } from '../src/lib/streak.js';
 import { evaluatePoseRep } from '../src/lib/pose.js';
 import { getExercisePresentation, isDurationExercise } from '../src/views/workouts.js';
+import {
+  ALLOWED_BADGES, CONTEST_CATEGORIES, canonicalizeEmail,
+  sanitizeBadges, getBadgeMeta, resolvePlanState, formatGrantSummary
+} from '../src/lib/plan.js';
+import { validateImageFile } from '../src/lib/media.js';
 import { TRANSLATIONS } from '../src/i18n/translations.js';
 import { GOAL_WORKOUT_PLANS } from '../src/data/catalog.js';
 
@@ -190,5 +195,94 @@ describe('Pose landmark visibility & i18n coverage', () => {
     expect(pres.sets).toBe('4 x 12');
     expect(isDurationExercise(day1.gym[3], day1.gym[3].sets)).toBe(true);
     expect(isDurationExercise(day1.gym[0], day1.gym[0].sets)).toBe(false);
+  });
+});
+
+describe('Trial, Pro Plan & Badge Helpers', () => {
+  const NOW_MS = Date.parse('2026-12-15T12:00:00.000Z');
+
+  it('canonicalizes Gmail dot/+tag aliases while keeping dots for non-Gmail domains', () => {
+    expect(canonicalizeEmail('  User.Name+contest@Gmail.com ')).toBe('username@gmail.com');
+    expect(canonicalizeEmail('a.b+sub@googlemail.com')).toBe('ab@googlemail.com');
+    expect(canonicalizeEmail('a.b+tag@company.org')).toBe('a.b@company.org');
+    expect(canonicalizeEmail('')).toBe('');
+  });
+
+  it('sanitizes and deduplicates badges against the whitelist', () => {
+    expect(ALLOWED_BADGES).toContain('developer');
+    expect(CONTEST_CATEGORIES).toEqual(['design', 'development', 'fitness', 'community']);
+    expect(sanitizeBadges(['Developer', 'ADMIN', '<script>', 'designer', 'developer']))
+      .toEqual(['developer', 'designer']);
+    expect(getBadgeMeta('developer')?.label).toBe('Developer');
+    expect(getBadgeMeta('hacker')).toBeNull();
+  });
+
+  it('resolves guest, active trial, expired, and Pro/admin plan states accurately', () => {
+    expect(resolvePlanState({ user: null, profile: null, isAdmin: false }, NOW_MS)).toEqual({
+      status: 'guest',
+      daysLeft: 0,
+      expiresAt: null,
+      badges: [],
+      canWriteLogs: false,
+      canUseAi: false,
+      canSubmitContests: false,
+      canExportBackup: true
+    });
+
+    const threeDaysMs = NOW_MS + 3 * 86400_000;
+    const trialState = resolvePlanState({
+      user: { id: 'u1' },
+      profile: { trial_ends_at: new Date(threeDaysMs).toISOString(), badges: ['designer'] },
+      isAdmin: false
+    }, NOW_MS);
+    expect(trialState.status).toBe('trial');
+    expect(trialState.daysLeft).toBe(3);
+    expect(trialState.canWriteLogs).toBe(true);
+    expect(trialState.canUseAi).toBe(true);
+    expect(trialState.badges).toEqual(['designer']);
+
+    const exactBoundary = resolvePlanState({
+      user: { id: 'u1' },
+      profile: { trial_ends_at: new Date(NOW_MS).toISOString(), pro_until: null, badges: ['developer'] },
+      isAdmin: false
+    }, NOW_MS);
+    expect(exactBoundary.status).toBe('expired');
+    expect(exactBoundary.daysLeft).toBe(0);
+    expect(exactBoundary.canWriteLogs).toBe(false);
+    expect(exactBoundary.canUseAi).toBe(false);
+    expect(exactBoundary.canSubmitContests).toBe(true);
+    expect(exactBoundary.canExportBackup).toBe(true);
+    expect(exactBoundary.badges).toEqual(['developer']);
+
+    const proState = resolvePlanState({
+      user: { id: 'u1' },
+      profile: {
+        trial_ends_at: '2026-12-01T00:00:00.000Z',
+        pro_until: new Date(NOW_MS + 365 * 86400_000).toISOString(),
+        badges: ['developer']
+      },
+      isAdmin: false
+    }, NOW_MS);
+    expect(proState.status).toBe('pro');
+    expect(proState.daysLeft).toBe(365);
+    expect(proState.canWriteLogs).toBe(true);
+
+    const adminState = resolvePlanState({
+      user: { id: 'u2' },
+      profile: { trial_ends_at: '2026-12-01T00:00:00.000Z' },
+      isAdmin: true
+    }, NOW_MS);
+    expect(adminState.status).toBe('pro');
+    expect(adminState.canWriteLogs).toBe(true);
+    expect(formatGrantSummary(365, ['developer'])).toContain('1 year Pro');
+    expect(formatGrantSummary(30, [])).toContain('1 month Pro');
+    expect(formatGrantSummary(0, ['designer'])).toContain('Designer badge');
+  });
+
+  it('validates image MIME types and max byte size for Storage uploads', () => {
+    expect(validateImageFile({ type: 'image/jpeg', size: 512_000 }).ok).toBe(true);
+    expect(validateImageFile({ type: 'image/webp', size: 1_000_000 }).ok).toBe(true);
+    expect(validateImageFile({ type: 'image/svg+xml', size: 10_000 }).ok).toBe(false);
+    expect(validateImageFile({ type: 'image/png', size: 12 * 1024 * 1024 }).ok).toBe(false);
   });
 });
