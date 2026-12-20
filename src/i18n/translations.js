@@ -77,6 +77,11 @@ export const TRANSLATIONS = {
     sign_out: 'Sign out', edit_meal: 'Edit meal', save_meal: 'Save meal',
     cal_title: 'Training & Recovery Calendar',
     cal_hint: 'Log today as Gym, Home, or Rest. Missing 2 consecutive days resets your streak.',
+    plan_trial_pill: '7d Trial · {days}d left',
+    plan_pro_pill: 'Pro',
+    plan_expired_pill: 'Trial ended',
+    plan_guest_pill: '7d Free Trial',
+    upgrade_cta: 'Upgrade to Pro',
     footer_disclaimer: 'For informational fitness guidance only; not medical advice. Minimum age 16+.'
   },
   hi: {
@@ -149,14 +154,16 @@ export const TRANSLATIONS = {
     finish_workout: 'आज का वर्कआउट लॉग करें', save_checkin: 'आज का चेक-इन सेव करें',
     weekly_checkin: 'साप्ताहिक बॉडी चेक-इन', checkin_hint: 'वैकल्पिक नोट्स; रोज़ाना माप बदल सकता है।',
     progress_view: '12-सप्ताह प्रगति दृश्य',
-    settings_title: 'ApexSoma सेटिंग्स', account_details: 'खाता विवरण', quiet_hours: 'शांत घंटे और रिमाइंडर',
-    account_data: 'खाता और डेटा', export_backup: 'बैकअप एक्सपोर्ट', import_backup: 'बैकअप इम्पोर्ट',
-    auth_description: 'डिवाइस सिंक करने के लिए Google या ईमेल कोड से साइन इन करें।',
     send_login_code: 'लॉगिन कोड भेजें', verify_code: 'कोड सत्यापित करें', continue_google: 'Google से जारी रखें',
     sign_out: 'साइन आउट', edit_meal: 'भोजन संपादित करें', save_meal: 'भोजन सेव करें',
     cal_title: 'ट्रेनिंग और रिकवरी कैलेंडर',
     cal_hint: 'आज का दिन जिम, होम या आराम के रूप में लॉग करें। लगातार 2 दिन चूकने पर स्ट्रीक रीसेट होगी।',
-    footer_disclaimer: 'केवल सामान्य फिटनेस मार्गदर्शन के लिए; चिकित्सीय सलाह नहीं। न्यूनतम आयु 16+।'
+    footer_disclaimer: 'केवल सामान्य फिटनेस मार्गदर्शन के लिए; चिकित्सीय सलाह नहीं। न्यूनतम आयु 16+।',
+    plan_trial_pill: '7d ट्रायल · {days} दिन शेष',
+    plan_pro_pill: 'प्रो',
+    plan_expired_pill: 'ट्रायल समाप्त',
+    plan_guest_pill: '7 दिन मुफ़्त ट्रायल',
+    upgrade_cta: 'प्रो में अपग्रेड करें'
   },
   es: {
     rtl: false,
@@ -235,7 +242,12 @@ export const TRANSLATIONS = {
     sign_out: 'Cerrar sesión', edit_meal: 'Editar comida', save_meal: 'Guardar comida',
     cal_title: 'Calendario de Entreno y Descanso',
     cal_hint: 'Registra hoy como Gym, Casa o Descanso. Faltar 2 días seguidos reinicia la racha.',
-    footer_disclaimer: 'Solo guía informativa de fitness; no es consejo médico. Edad mínima 16+.'
+    footer_disclaimer: 'Solo guía informativa de fitness; no es consejo médico. Edad mínima 16+.',
+    plan_trial_pill: 'Prueba · {days}d restantes',
+    plan_pro_pill: 'Pro',
+    plan_expired_pill: 'Prueba finalizada',
+    plan_guest_pill: 'Prueba gratis 7d',
+    upgrade_cta: 'Pasar a Pro'
   },
   fr: {
     rtl: false,
@@ -312,7 +324,12 @@ export const TRANSLATIONS = {
     sign_out: 'Déconnexion', edit_meal: 'Modifier le repas', save_meal: 'Enregistrer',
     cal_title: 'Calendrier Entraînement & Repos',
     cal_hint: "Enregistrez aujourd'hui (Salle, Maison ou Repos). 2 jours manqués d'affilée réinitialisent la série.",
-    footer_disclaimer: 'Informations fitness uniquement ; pas un avis médical. Âge minimum 16 ans.'
+    footer_disclaimer: 'Informations fitness uniquement ; pas un avis médical. Âge minimum 16 ans.',
+    plan_trial_pill: 'Essai · {days}j restants',
+    plan_pro_pill: 'Pro',
+    plan_expired_pill: 'Essai expiré',
+    plan_guest_pill: 'Essai gratuit 7j',
+    upgrade_cta: 'Passer à Pro'
   },
   de: {
     rtl: false,
@@ -389,7 +406,12 @@ export const TRANSLATIONS = {
     sign_out: 'Abmelden', edit_meal: 'Mahlzeit bearbeiten', save_meal: 'Speichern',
     cal_title: 'Trainings- & Erholungskalender',
     cal_hint: 'Logge heute als Studio, Zuhause oder Ruhe. 2 verpasste Tage in Folge setzen die Serie zurück.',
-    footer_disclaimer: 'Nur allgemeine Fitness-Infos; keine medizinische Beratung. Mindestalter 16+.'
+    footer_disclaimer: 'Nur allgemeine Fitness-Infos; keine medizinische Beratung. Mindestalter 16+.',
+    plan_trial_pill: 'Test · {days}T übrig',
+    plan_pro_pill: 'Pro',
+    plan_expired_pill: 'Test abgelaufen',
+    plan_guest_pill: '7 Tage gratis',
+    upgrade_cta: 'Auf Pro upgraden'
   },
   ar: {
     rtl: true,
@@ -466,7 +488,12 @@ export const TRANSLATIONS = {
     sign_out: 'تسجيل الخروج', edit_meal: 'تعديل الوجبة', save_meal: 'حفظ الوجبة',
     cal_title: 'تقويم التمرين والراحة',
     cal_hint: 'سجّل اليوم (نادي أو منزل أو راحة). تفويت يومين متتاليين يعيد ضبط السلسلة.',
-    footer_disclaimer: 'لأغراض اللياقة المعلوماتية فقط؛ ليس نصيحة طبية. الحد الأدنى للعمر 16+.'
+    footer_disclaimer: 'لأغراض اللياقة المعلوماتية فقط؛ ليس نصيحة طبية. الحد الأدنى للعمر 16+.',
+    plan_trial_pill: 'تجربة · {days} يوم',
+    plan_pro_pill: 'برو',
+    plan_expired_pill: 'انتهت التجربة',
+    plan_guest_pill: 'تجربة مجانية 7 أيام',
+    upgrade_cta: 'الترقية إلى برو'
   }
 };
 
