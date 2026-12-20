@@ -1,12 +1,14 @@
 import './styles/main.css';
 import { escapeHtml, getTodayStr, normalizeUsername, sanitizeImportedState } from './lib/security.js';
+import { getBadgeMeta, resolvePlanState } from './lib/plan.js';
 import { calcTargets, kgToLbs, lbsToKg, cmToIn, inToCm, formatHeight } from './lib/macros.js';
 import { computeNeverMissTwiceStreak } from './lib/streak.js';
 import {
   isCloudConfigured, supabase, signInWithGoogleOAuth, sendEmailOtp, verifyEmailOtp, signOutCloud,
   fetchVerifiedSession, loadCloudState, saveCloudState, fetchActiveContests,
   fetchAnnouncement, fetchFeatureFlags, fetchUserContestEntries, fetchHallOfFame,
-  fetchGlobalFoods, fetchWorkoutTemplates, fetchAdminManagementReady, updateCloudUsername
+  fetchGlobalFoods, fetchWorkoutTemplates, fetchAdminManagementReady, updateCloudUsername,
+  fetchPricingConfig, fetchUserProRequests, submitProRequest, redeemPromoCode
 } from './lib/supabase.js';
 import { fireSmartNotification } from './lib/notifications.js';
 import { registerPWA, promptInstallPWA } from './lib/pwa.js';
@@ -130,6 +132,8 @@ const ctx = {
   myContestEntries: [],
   hallOfFameEntries: [],
   featureFlags: { aiCamera: true, photoMeals: true, maintenance: false },
+  pricing: { monthlyLabel: '$2.99 / mo (₹199 / mo)', annualLabel: '$29.99 / yr (₹1,999 / yr)', trialDays: 7 },
+  proRequests: [],
   previewCommunityAsGuest: false,
   saveState,
   toast,
@@ -138,6 +142,10 @@ const ctx = {
   renderCalendarAndScience: () => renderCalendarAndScience(ctx),
   renderAnnouncement,
   renderFeatureFlags,
+  getPlanState,
+  requireActivePlan,
+  openUpgradeModal,
+  refreshPlanSession,
   loadContests,
   loadHallOfFame,
   loadRemoteCatalogs,
@@ -168,6 +176,7 @@ function saveState() {
   }
   try { localStorage.setItem(activeStorageKey, JSON.stringify(ctx.state)); } catch (_) {}
   if (!ctx.cloudSession.user) return true;
+  if (!getPlanState().canWriteLogs) return true;
 
   const userId = ctx.cloudSession.user.id;
   const accountStorageKey = activeStorageKey;
@@ -272,6 +281,130 @@ function applyI18n() {
   });
 }
 
+function getPlanState() {
+  return resolvePlanState(ctx.cloudSession);
+}
+
+function renderBadgeChipsHtml(badges) {
+  return (badges || []).map((slug) => {
+    const meta = getBadgeMeta(slug);
+    return meta
+      ? `<span class="rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${meta.tone}">${escapeHtml(meta.label)}</span>`
+      : '';
+  }).join('');
+}
+
+function renderPlanStatus() {
+  const plan = getPlanState();
+  const lang = ctx.state.profile.language || 'en';
+  const pill = document.getElementById('header-plan-pill');
+  const stripCopy = document.getElementById('plan-strip-copy');
+  const upgradeBtn = document.getElementById('btn-open-upgrade');
+  const accSummary = document.getElementById('account-plan-summary');
+  const accBadges = document.getElementById('account-badges-list');
+
+  if (pill) {
+    if (plan.status === 'pro') {
+      pill.textContent = ctx.cloudSession.isAdmin ? 'Admin Pro' : t(lang, 'plan_pro_pill');
+      pill.className = 'rounded-full border border-mint/40 bg-mint/15 px-2.5 py-1 text-[11px] font-bold text-mint';
+    } else if (plan.status === 'trial') {
+      pill.textContent = t(lang, 'plan_trial_pill', { days: plan.daysLeft });
+      pill.className = 'rounded-full border border-skyc/40 bg-skyc/10 px-2.5 py-1 text-[11px] font-bold text-skyc';
+    } else if (plan.status === 'expired') {
+      pill.textContent = t(lang, 'plan_expired_pill');
+      pill.className = 'rounded-full border border-rosec/40 bg-rosec/15 px-2.5 py-1 text-[11px] font-bold text-rosec';
+    } else {
+      pill.textContent = t(lang, 'plan_guest_pill');
+      pill.className = 'rounded-full border border-skyc/40 bg-skyc/10 px-2.5 py-1 text-[11px] font-bold text-skyc';
+    }
+  }
+  if (stripCopy) {
+    if (plan.status === 'pro') {
+      const dateStr = plan.expiresAt ? new Date(plan.expiresAt).toLocaleDateString() : 'Active';
+      stripCopy.textContent = ctx.cloudSession.isAdmin
+        ? 'Admin privileges active.'
+        : `Pro plan active until ${dateStr}. Full tracking & AI tools unlocked.`;
+    } else if (plan.status === 'trial') {
+      stripCopy.textContent = `7-day free trial active (${plan.daysLeft}d remaining).`;
+    } else if (plan.status === 'expired') {
+      stripCopy.textContent = '7-day trial ended — history, JSON export & contests stay open. Upgrade for tracking & AI.';
+    } else {
+      stripCopy.textContent = 'Sign in with email for a free 7-day trial of nutrition, workout & AI scan tools.';
+    }
+  }
+  if (upgradeBtn) {
+    upgradeBtn.classList.toggle('hidden', ctx.cloudSession.isAdmin && plan.status === 'pro');
+    upgradeBtn.textContent = plan.status === 'guest' ? 'Start 7d Trial' : (plan.status === 'pro' ? 'Redeem Code' : t(lang, 'upgrade_cta'));
+  }
+  if (accSummary) {
+    accSummary.textContent = plan.status === 'pro'
+      ? (plan.expiresAt ? `Pro until ${new Date(plan.expiresAt).toLocaleDateString()}` : 'Pro Active')
+      : plan.status === 'trial'
+        ? `7d Trial · ${plan.daysLeft}d left`
+        : plan.status === 'expired'
+          ? 'Trial Expired'
+          : 'Guest';
+  }
+  if (accBadges) {
+    const html = renderBadgeChipsHtml(plan.badges);
+    accBadges.innerHTML = html;
+    accBadges.classList.toggle('hidden', !html);
+  }
+}
+
+function openUpgradeModal(triggerEl = null) {
+  const plan = getPlanState();
+  const statusEl = document.getElementById('upgrade-status-copy');
+  const mPrice = document.getElementById('upgrade-price-monthly');
+  const aPrice = document.getElementById('upgrade-price-annual');
+  if (mPrice) mPrice.textContent = ctx.pricing?.monthlyLabel || '$2.99 / mo (₹199 / mo)';
+  if (aPrice) aPrice.textContent = ctx.pricing?.annualLabel || '$29.99 / yr (₹1,999 / yr)';
+  if (statusEl) {
+    statusEl.textContent = plan.status === 'expired'
+      ? 'Your 7-day email trial has expired. Redeem a winner/promo code or request manual Pro activation below. Read-only history, JSON Backup Export, and Contests stay open.'
+      : plan.status === 'pro'
+        ? `Your Pro access is active${plan.expiresAt ? ` until ${new Date(plan.expiresAt).toLocaleDateString()}` : ''}. Redeem another code below to extend or add badges.`
+        : `You have ${plan.daysLeft} day(s) left in your 7-day email trial.`;
+  }
+  const reqStatusEl = document.getElementById('pro-request-status');
+  const latestReq = ctx.proRequests?.[0];
+  if (reqStatusEl) {
+    if (latestReq?.status === 'pending') {
+      reqStatusEl.textContent = `Request pending (${latestReq.plan_choice === 'annual' ? 'Annual Pro' : 'Monthly Pro'}) — waiting for admin approval.`;
+      reqStatusEl.classList.remove('hidden');
+    } else if (latestReq?.status === 'approved') {
+      reqStatusEl.textContent = 'Your latest Pro activation request was approved.';
+      reqStatusEl.classList.remove('hidden');
+    } else {
+      reqStatusEl.classList.add('hidden');
+    }
+  }
+  openAccessibleModal(document.getElementById('modal-upgrade'), triggerEl);
+}
+
+function requireActivePlan(actionLabel = 'continue', triggerEl = null) {
+  const plan = getPlanState();
+  if (plan.status === 'guest') {
+    toast(`Sign in with email to start your 7-day free trial and ${actionLabel}.`);
+    openAccessibleModal(document.getElementById('modal-auth'), triggerEl || document.getElementById('btn-auth-open'));
+    return false;
+  }
+  if (!plan.canWriteLogs) {
+    toast(`Your 7-day trial ended. Upgrade or redeem a code to ${actionLabel}.`);
+    openUpgradeModal(triggerEl || document.getElementById('btn-open-upgrade'));
+    return false;
+  }
+  return true;
+}
+
+async function refreshPlanSession() {
+  if (!isCloudConfigured) return;
+  const fresh = await fetchVerifiedSession();
+  ctx.cloudSession = fresh;
+  ctx.proRequests = fresh.user ? await fetchUserProRequests(fresh.user.id) : [];
+  renderAuthAndAdmin();
+}
+
 function renderDashboard() {
   const { state } = ctx;
   const u = state.profile.unitSystem;
@@ -284,6 +417,7 @@ function renderDashboard() {
   document.getElementById('stat-target-weight').textContent = `${tDisp} ${uLbl}`;
   document.getElementById('stat-height-badge').textContent = formatHeight(state.profile.height, u);
   document.getElementById('stat-streak').textContent = `${currentStreak}d`;
+  document.getElementById('stat-streak-flame')?.classList.toggle('streak-flame-active', currentStreak > 0);
 
   const onboardCard = document.getElementById('onboarding-card');
   if (onboardCard) {
@@ -316,8 +450,28 @@ function renderDashboard() {
   document.getElementById('dash-fat').textContent = `${logged.fat} / ${targets.fat}g`;
   const kcalBar = document.getElementById('dash-kcal-bar');
   const proBar = document.getElementById('dash-pro-bar');
-  if (kcalBar && targets.kcal > 0) kcalBar.style.width = `${Math.min(100, Math.round((logged.kcal / targets.kcal) * 100))}%`;
+  const kcalPct = targets.kcal > 0 ? Math.min(100, Math.round((logged.kcal / targets.kcal) * 100)) : 0;
+  if (kcalBar && targets.kcal > 0) kcalBar.style.width = `${kcalPct}%`;
   if (proBar && targets.pro > 0) proBar.style.width = `${Math.min(100, Math.round((logged.pro / targets.pro) * 100))}%`;
+  const kcalRing = document.getElementById('dash-kcal-ring');
+  const kcalPctEl = document.getElementById('dash-kcal-pct');
+  if (kcalRing) {
+    const circ = 263.89;
+    kcalRing.style.strokeDashoffset = String((circ * (1 - kcalPct / 100)).toFixed(2));
+    kcalRing.setAttribute('stroke', kcalPct >= 95 ? '#10B981' : '#F97316');
+  }
+  if (kcalPctEl) kcalPctEl.textContent = `${kcalPct}%`;
+
+  const wPlan = ctx.workoutPlans[state.workoutGoal] || ctx.workoutPlans.recomp || [];
+  const activeDay = wPlan[state.activeWorkoutDay] || wPlan[0];
+  const wTitleEl = document.getElementById('dash-workout-title');
+  const wMetaEl = document.getElementById('dash-workout-meta');
+  if (activeDay && wTitleEl && wMetaEl) {
+    const isGym = state.workoutEnv === 'gym' && state.profile.trainingPref !== 'home_only';
+    const exCount = (isGym ? activeDay.gym : activeDay.home)?.length || 0;
+    wTitleEl.textContent = `${activeDay.day}: ${activeDay.title}`;
+    wMetaEl.textContent = `${activeDay.focus} · ${exCount} exercises · ${isGym ? 'Gym' : 'Home'}`;
+  }
 
   document.querySelectorAll('#day-type-toggle [data-daytype]').forEach((button) => {
     button.classList.toggle('bg-ember', button.dataset.daytype === state.dayType);
@@ -359,6 +513,23 @@ function renderDashboard() {
     button.classList.toggle('bg-mint/15', done);
     button.classList.toggle('border-borderc', !done);
   });
+}
+
+function renderDashboardContestBanner() {
+  const banner = document.getElementById('dash-contest-banner');
+  if (!banner) return;
+  const contests = ctx.activeContests || [];
+  banner.classList.toggle('hidden', !contests.length);
+  if (!contests.length) return;
+  const first = contests[0];
+  const titleEl = document.getElementById('dash-contest-title');
+  const subEl = document.getElementById('dash-contest-subtitle');
+  if (titleEl) {
+    titleEl.textContent = contests.length > 1
+      ? `${first.title} (+${contests.length - 1} more open)`
+      : first.title;
+  }
+  if (subEl) subEl.textContent = first.reward || 'Open to contributors — view prizes & Hall of Fame.';
 }
 
 function sanitizeWorkoutExercise(exercise) {
@@ -450,6 +621,7 @@ async function loadContests() {
     ctx.activeContests = contests;
     ctx.myContestEntries = entries;
     renderContests(ctx);
+    renderDashboardContestBanner();
   } catch (err) {
     toast(`Could not load challenges: ${err instanceof Error ? err.message : 'Unexpected error'}`);
   }
@@ -458,9 +630,10 @@ async function loadContests() {
 async function loadAnnouncement() {
   if (!isCloudConfigured) return;
   try {
-    const [announcement, flags] = await Promise.all([fetchAnnouncement(), fetchFeatureFlags()]);
+    const [announcement, flags, pricing] = await Promise.all([fetchAnnouncement(), fetchFeatureFlags(), fetchPricingConfig()]);
     renderAnnouncement(announcement);
     renderFeatureFlags(flags);
+    ctx.pricing = pricing;
   } catch (err) {
     toast(`Could not load announcement: ${err instanceof Error ? err.message : 'Unexpected error'}`);
   }
@@ -497,6 +670,7 @@ function renderAuthAndAdmin() {
   adminBtn.classList.toggle('hidden', !ctx.cloudSession.isAdmin);
   mobileAdminBtn?.classList.toggle('hidden', !ctx.cloudSession.isAdmin);
   adminNavGroup.classList.toggle('hidden', !ctx.cloudSession.isAdmin);
+  renderPlanStatus();
 }
 
 function renderAll() {
@@ -599,6 +773,7 @@ async function activateCloudSession(session) {
   resetDailyHabitsIfNeeded();
   activeStorageKey = accountStorageKey;
   ctx.cloudSession = session;
+  ctx.proRequests = session.user ? await fetchUserProRequests(session.user.id) : [];
   saveState();
   renderAll();
   await loadContests();
@@ -627,10 +802,32 @@ document.querySelectorAll('[data-tab]').forEach((btn) => {
 document.getElementById('btn-dash-log-meal')?.addEventListener('click', () => {
   document.querySelector('[data-tab="nutrition"]')?.click();
 });
+document.getElementById('btn-quick-scan-meal')?.addEventListener('click', () => {
+  document.querySelector('[data-tab="nutrition"]')?.click();
+  setTimeout(() => document.getElementById('food-photo-input')?.click(), 60);
+});
+document.getElementById('btn-quick-start-workout')?.addEventListener('click', () => {
+  document.querySelector('[data-tab="workouts"]')?.click();
+});
+document.getElementById('btn-dash-open-workout')?.addEventListener('click', () => {
+  document.querySelector('[data-tab="workouts"]')?.click();
+});
+document.getElementById('btn-quick-water')?.addEventListener('click', (e) => {
+  if (!requireActivePlan('track hydration', e.currentTarget)) return;
+  ctx.state.dailyHabits.water = true;
+  saveState();
+  renderDashboard();
+  toast('Hydration anchor checked (+250ml logged)!');
+});
+document.getElementById('btn-dash-open-contests')?.addEventListener('click', () => {
+  document.querySelector('[data-tab="science"]')?.click();
+  setTimeout(() => document.getElementById('community-challenges-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
+});
 
 // Dashboard interactions + 15s First-Run Onboarding + 1-Tap Adaptive Meal Shortcuts
 document.getElementById('onboarding-form')?.addEventListener('submit', (e) => {
   e.preventDefault();
+  if (!requireActivePlan('save personalized targets', e.currentTarget)) return;
   const imp = ctx.state.profile.unitSystem === 'imperial';
   const rawW = Number(document.getElementById('onboard-weight').value);
   const rawT = Number(document.getElementById('onboard-target').value);
@@ -659,6 +856,7 @@ document.getElementById('btn-onboard-skip')?.addEventListener('click', () => {
 document.getElementById('adaptive-quick-meals')?.addEventListener('click', (e) => {
   const btn = e.target.closest('[data-adaptive-meal]');
   if (!btn) return;
+  if (!requireActivePlan('log meals', btn)) return;
   const dish = ctx._adaptiveQuickDishes?.[Number(btn.dataset.adaptiveMeal)];
   if (!dish) return;
   ctx.state.loggedMeals.push({ name: dish.name, kcal: dish.kcal, pro: dish.pro, carb: dish.carb, fat: dish.fat, date: getTodayStr() });
@@ -672,6 +870,7 @@ document.getElementById('adaptive-quick-meals')?.addEventListener('click', (e) =
 document.getElementById('day-type-toggle').addEventListener('click', (e) => {
   const button = e.target.closest('[data-daytype]');
   if (!button) return;
+  if (!requireActivePlan('change training day mode', button)) return;
   ctx.state.dayType = button.dataset.daytype;
   saveState();
   renderDashboard();
@@ -680,6 +879,7 @@ document.getElementById('day-type-toggle').addEventListener('click', (e) => {
 document.getElementById('eating-mode-cards').addEventListener('click', (e) => {
   const button = e.target.closest('[data-mode]');
   if (!button) return;
+  if (!requireActivePlan('switch eating mode', button)) return;
   ctx.state.eatingMode = button.dataset.mode;
   saveState();
   renderDashboard();
@@ -688,6 +888,7 @@ document.getElementById('eating-mode-cards').addEventListener('click', (e) => {
 document.getElementById('daily-habits-grid').addEventListener('click', (e) => {
   const button = e.target.closest('[data-habit]');
   if (!button) return;
+  if (!requireActivePlan('track daily habits', button)) return;
   const key = button.dataset.habit;
   if (!Object.hasOwn(ctx.state.dailyHabits, key)) return;
   ctx.state.dailyHabits[key] = !ctx.state.dailyHabits[key];
@@ -704,6 +905,67 @@ initProgressView(ctx);
 const profModal = document.getElementById('modal-profile');
 const sosModal = document.getElementById('modal-sos');
 const authModal = document.getElementById('modal-auth');
+const upgradeModal = document.getElementById('modal-upgrade');
+
+document.getElementById('header-plan-pill')?.addEventListener('click', (e) => {
+  if (getPlanState().status === 'guest') openAccessibleModal(authModal, e.currentTarget);
+  else openUpgradeModal(e.currentTarget);
+});
+document.getElementById('btn-open-upgrade')?.addEventListener('click', (e) => {
+  if (getPlanState().status === 'guest') openAccessibleModal(authModal, e.currentTarget);
+  else openUpgradeModal(e.currentTarget);
+});
+document.getElementById('btn-profile-upgrade')?.addEventListener('click', (e) => {
+  closeAccessibleModal(profModal);
+  if (getPlanState().status === 'guest') openAccessibleModal(authModal, e.currentTarget);
+  else openUpgradeModal(e.currentTarget);
+});
+document.getElementById('btn-upgrade-close')?.addEventListener('click', () => closeAccessibleModal(upgradeModal));
+
+document.getElementById('promo-redeem-form')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (!ctx.cloudSession.user) {
+    closeAccessibleModal(upgradeModal);
+    openAccessibleModal(authModal, document.getElementById('btn-auth-open'));
+    return;
+  }
+  const input = document.getElementById('promo-code-input');
+  const code = String(input?.value || '').trim().toUpperCase();
+  if (!code) return;
+  try {
+    const res = await redeemPromoCode(code);
+    input.value = '';
+    await refreshPlanSession();
+    openUpgradeModal();
+    toast(`Code ${res.code} redeemed!`);
+  } catch (err) {
+    toast(err instanceof Error ? err.message : 'Could not redeem code.');
+  }
+});
+
+document.getElementById('pro-request-form')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (!ctx.cloudSession.user) {
+    closeAccessibleModal(upgradeModal);
+    openAccessibleModal(authModal, document.getElementById('btn-auth-open'));
+    return;
+  }
+  const values = new FormData(e.currentTarget);
+  try {
+    await submitProRequest({
+      userId: ctx.cloudSession.user.id,
+      username: ctx.cloudSession.profile?.username || 'athlete',
+      planChoice: String(values.get('plan_choice') || 'monthly'),
+      note: String(values.get('note') || '')
+    });
+    e.currentTarget.reset();
+    await refreshPlanSession();
+    openUpgradeModal();
+    toast('Pro activation request submitted.');
+  } catch (err) {
+    toast(err instanceof Error ? err.message : 'Could not submit request.');
+  }
+});
 
 document.getElementById('btn-sos-open').addEventListener('click', (e) => openAccessibleModal(sosModal, e.currentTarget));
 document.getElementById('btn-sos-close').addEventListener('click', () => closeAccessibleModal(sosModal));
@@ -898,6 +1160,7 @@ document.getElementById('btn-signout').addEventListener('click', async () => {
     await cloudSyncQueue;
     await signOutCloud();
     ctx.cloudSession = { user: null, profile: null, isAdmin: false };
+    ctx.proRequests = [];
     emailCodeSent = false;
     document.getElementById('otp-code').value = '';
     document.getElementById('otp-code').classList.add('hidden');
@@ -916,11 +1179,11 @@ document.getElementById('btn-signout').addEventListener('click', async () => {
   }
 });
 
-[profModal, authModal, sosModal].forEach((m) => {
+[profModal, authModal, sosModal, upgradeModal].filter(Boolean).forEach((m) => {
   m.addEventListener('click', (e) => { if (e.target === m) closeAccessibleModal(m); });
 });
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') [profModal, authModal, sosModal].forEach(closeAccessibleModal);
+  if (e.key === 'Escape') [profModal, authModal, sosModal, upgradeModal].filter(Boolean).forEach(closeAccessibleModal);
 });
 
 registerPWA((canInstall) => {
@@ -939,6 +1202,7 @@ document.getElementById('btn-install-pwa').addEventListener('click', async () =>
       supabase?.auth.onAuthStateChange(async (event, session) => {
         if (event === 'SIGNED_OUT' && ctx.cloudSession.user) {
           ctx.cloudSession = { user: null, profile: null, isAdmin: false };
+          ctx.proRequests = [];
           activeStorageKey = GUEST_STORAGE_KEY;
           ctx.state = loadState(GUEST_STORAGE_KEY);
           ctx.myContestEntries = [];
