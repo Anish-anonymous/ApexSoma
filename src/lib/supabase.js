@@ -205,6 +205,13 @@ export async function saveCloudState(userId, username, state, today) {
   }
 }
 
+export async function checkUsernameAvailable(username) {
+  if (!supabase) return true;
+  const { data, error } = await supabase.rpc('is_username_available', { p_username: username });
+  if (error) throw error;
+  return Boolean(data);
+}
+
 export async function updateCloudUsername(userId, username) {
   if (!supabase) throw new Error('Supabase is not configured.');
   const { data, error } = await supabase
