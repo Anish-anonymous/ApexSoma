@@ -11,6 +11,7 @@ let reps = 0;
 let repDown = false;
 let isoElapsed = 0;
 let isoLastTs = 0;
+let isoPaused = false;
 let restTimerInterval = null;
 let restTimerEndsAt = 0;
 let restTimerSeconds = 60;
@@ -70,23 +71,25 @@ export function renderWorkouts(ctx) {
     const loadUnit = state.profile.unitSystem === 'imperial' ? 'lbs' : 'kg';
     const loadMax = state.profile.unitSystem === 'imperial' ? 1100 : 500;
     return `
-    <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border ${done ? 'border-mint/50 bg-mint/10' : 'border-borderc bg-obsidian/70'} p-3.5">
-      <div>
-        <div class="flex items-center gap-2">
-          <button type="button" data-ex="${escapeHtml(ex.id)}" aria-label="${escapeHtml(t(state.profile.language, done ? 'mark_incomplete' : 'mark_complete'))}: ${escapeHtml(presentation.name)}" aria-pressed="${done}" class="rounded border border-borderc px-2 py-1 text-xs ${done ? 'text-mint' : 'text-slate-300'}">${done ? t(state.profile.language, 'done') : t(state.profile.language, 'mark_complete')}</button>
-          <span class="text-sm font-bold text-white">${escapeHtml(presentation.name)}</span>
+    <div class="space-y-2.5 rounded-xl border ${done ? 'border-mint/50 bg-mint/10' : 'border-borderc bg-obsidian/70'} p-3.5">
+      <div class="flex items-start justify-between gap-2">
+        <div class="min-w-0 flex-1">
+          <div class="text-sm font-bold leading-snug text-white">${escapeHtml(presentation.name)}</div>
+          <div class="mt-0.5 text-xs leading-relaxed text-slate-400">${escapeHtml(presentation.note)}${ex.homeSub && !substituted ? ` &bull; Home Sub: ${escapeHtml(ex.homeSub)}` : ''}</div>
         </div>
-        <div class="text-xs text-slate-400">${escapeHtml(presentation.note)}${ex.homeSub && !substituted ? ` &bull; Home Sub: ${escapeHtml(ex.homeSub)}` : ''}</div>
+        <span class="shrink-0 whitespace-nowrap rounded-lg border border-skyc/25 bg-surface px-2.5 py-1 text-[11px] font-bold text-skyc">${escapeHtml(presentation.sets)}</span>
       </div>
-      <div class="flex flex-wrap items-center gap-1.5">
-        ${isGym && ex.homeSub ? `<button type="button" data-swap="${escapeHtml(ex.id)}" aria-label="${escapeHtml(t(state.profile.language, substituted ? 'use_gym' : 'use_home'))} ${escapeHtml(t(state.profile.language, 'for_exercise'))} ${escapeHtml(substituted ? presentation.name : ex.name)}" class="rounded-lg border border-borderc px-2 py-1 text-[10px] font-semibold text-skyc">${substituted ? t(state.profile.language, 'use_gym') : t(state.profile.language, 'use_home')}</button>` : ''}
+      <div class="flex flex-wrap items-center gap-2 pt-0.5">
+        <button type="button" data-ex="${escapeHtml(ex.id)}" aria-label="${escapeHtml(t(state.profile.language, done ? 'mark_incomplete' : 'mark_complete'))}: ${escapeHtml(presentation.name)}" aria-pressed="${done}" class="compact-btn inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 py-1.5 text-xs font-semibold ${done ? 'border-mint/50 bg-mint/15 text-mint' : 'border-borderc bg-surface/80 text-slate-200 hover:border-mint/40'}">${done ? `✓ ${escapeHtml(t(state.profile.language, 'done'))}` : escapeHtml(t(state.profile.language, 'mark_complete'))}</button>
+        ${isGym && ex.homeSub ? `<button type="button" data-swap="${escapeHtml(ex.id)}" aria-label="${escapeHtml(t(state.profile.language, substituted ? 'use_gym' : 'use_home'))} ${escapeHtml(t(state.profile.language, 'for_exercise'))} ${escapeHtml(substituted ? presentation.name : ex.name)}" class="compact-btn inline-flex items-center whitespace-nowrap rounded-lg border border-skyc/30 bg-skyc/10 px-2.5 py-1.5 text-[11px] font-semibold text-skyc hover:border-skyc/60">${substituted ? t(state.profile.language, 'use_gym') : t(state.profile.language, 'use_home')}</button>` : ''}
         ${durationBased ? '' : `
-          <label class="sr-only" for="log-weight-${escapeHtml(ex.id)}">${escapeHtml(t(state.profile.language, 'load_for'))} ${escapeHtml(presentation.name)}</label>
-          <input id="log-weight-${escapeHtml(ex.id)}" type="number" inputmode="decimal" min="0" max="${loadMax}" step="0.5" placeholder="${loadUnit}" value="${escapeHtml(displayedLoad)}" data-log-field="weight" data-log-ex="${escapeHtml(ex.id)}" class="w-16 rounded-lg border border-borderc bg-obsidian px-2 py-1 text-center text-xs text-white" />
-          <label class="sr-only" for="log-reps-${escapeHtml(ex.id)}">${escapeHtml(t(state.profile.language, 'reps_for'))} ${escapeHtml(presentation.name)}</label>
-          <input id="log-reps-${escapeHtml(ex.id)}" type="number" inputmode="numeric" min="0" max="1000" step="1" placeholder="${escapeHtml(t(state.profile.language, 'reps_placeholder'))}" value="${escapeHtml(log.reps ?? '')}" data-log-field="reps" data-log-ex="${escapeHtml(ex.id)}" class="w-16 rounded-lg border border-borderc bg-obsidian px-2 py-1 text-center text-xs text-white" />
+          <div class="ml-auto flex items-center gap-1.5">
+            <label class="sr-only" for="log-weight-${escapeHtml(ex.id)}">${escapeHtml(t(state.profile.language, 'load_for'))} ${escapeHtml(presentation.name)}</label>
+            <input id="log-weight-${escapeHtml(ex.id)}" type="number" inputmode="decimal" min="0" max="${loadMax}" step="0.5" placeholder="${loadUnit}" value="${escapeHtml(displayedLoad)}" data-log-field="weight" data-log-ex="${escapeHtml(ex.id)}" class="h-9 w-16 rounded-lg border border-borderc bg-obsidian px-2 text-center text-xs text-white" />
+            <label class="sr-only" for="log-reps-${escapeHtml(ex.id)}">${escapeHtml(t(state.profile.language, 'reps_for'))} ${escapeHtml(presentation.name)}</label>
+            <input id="log-reps-${escapeHtml(ex.id)}" type="number" inputmode="numeric" min="0" max="1000" step="1" placeholder="${escapeHtml(t(state.profile.language, 'reps_placeholder'))}" value="${escapeHtml(log.reps ?? '')}" data-log-field="reps" data-log-ex="${escapeHtml(ex.id)}" class="h-9 w-16 rounded-lg border border-borderc bg-obsidian px-2 text-center text-xs text-white" />
+          </div>
         `}
-        <span class="rounded-lg bg-surface px-2.5 py-1 text-xs font-semibold text-skyc">${escapeHtml(presentation.sets)}</span>
       </div>
     </div>
   `}).join('');
@@ -121,6 +124,29 @@ async function stopTracker() {
   if (rafId) cancelAnimationFrame(rafId);
   rafId = null;
   if (camStream) { camStream.getTracks().forEach((tr) => tr.stop()); camStream = null; }
+}
+
+function setIsoPaused(paused) {
+  isoPaused = paused;
+  isoLastTs = paused ? 0 : Date.now();
+  const btn = document.getElementById('btn-iso-toggle');
+  if (btn) btn.textContent = paused ? 'Resume' : 'Pause';
+  const statusEl = document.getElementById('tracker-status');
+  if (trackerMode === 'iso' && statusEl) {
+    statusEl.textContent = paused ? 'Hold Paused' : 'Isometric Hold — Breathe Steadily';
+  }
+}
+
+export async function stopWorkoutTracker() {
+  if (trackerMode === 'iso') {
+    setIsoPaused(true);
+    return;
+  }
+  if (trackerMode === 'camera') {
+    trackerMode = 'off';
+    await stopTracker();
+    document.getElementById('tracker-panel')?.classList.add('hidden');
+  }
 }
 
 export function initWorkoutsView(ctx) {
@@ -213,6 +239,7 @@ export function initWorkoutsView(ctx) {
   document.getElementById('rest-timer').addEventListener('click', (e) => {
     const preset = e.target.closest('[data-sec]');
     if (preset) {
+      if (trackerMode === 'iso' && !isoPaused) setIsoPaused(true);
       clearInterval(restTimerInterval);
       restTimerInterval = null;
       restTimerEndsAt = 0;
@@ -239,6 +266,7 @@ export function initWorkoutsView(ctx) {
       document.getElementById('btn-timer-toggle').textContent = t(ctx.state.profile.language, 'timer_resume');
       return;
     }
+    if (trackerMode === 'iso' && !isoPaused) setIsoPaused(true);
     if (restTimerSeconds <= 0) restTimerSeconds = 60;
     restTimerEndsAt = Date.now() + restTimerSeconds * 1000;
     document.getElementById('btn-timer-toggle').textContent = t(ctx.state.profile.language, 'timer_pause');
@@ -262,6 +290,7 @@ export function initWorkoutsView(ctx) {
   focusOverlay?.addEventListener('click', (e) => {
     const preset = e.target.closest('[data-focus-sec]');
     if (preset) {
+      if (trackerMode === 'iso' && !isoPaused) setIsoPaused(true);
       clearInterval(restTimerInterval);
       restTimerInterval = null;
       restTimerEndsAt = 0;
@@ -302,11 +331,24 @@ export function initWorkoutsView(ctx) {
     if (!btn) return;
     trackerMode = btn.dataset.tmode;
     await stopTracker();
+    document.querySelectorAll('#tracker-mode-switch [data-tmode]').forEach((b) => {
+      const active = b.dataset.tmode === trackerMode;
+      b.classList.toggle('bg-surface', active);
+      b.classList.toggle('ring-1', active);
+      b.classList.toggle('ring-borderc', active);
+    });
     const panel = document.getElementById('tracker-panel');
+    const isoControls = document.getElementById('iso-timer-controls');
     const statusEl = document.getElementById('tracker-status');
-    if (trackerMode === 'off') { panel.classList.add('hidden'); return; }
+    if (trackerMode === 'off') {
+      panel.classList.add('hidden');
+      isoControls?.classList.add('hidden');
+      isoPaused = false;
+      return;
+    }
     panel.classList.remove('hidden');
-    reps = 0; isoElapsed = 0; isoLastTs = 0;
+    isoControls?.classList.toggle('hidden', trackerMode !== 'iso');
+    reps = 0; isoElapsed = 0; isoLastTs = 0; isoPaused = false;
 
     const canvas = document.getElementById('tracker-canvas');
     const c2d = canvas.getContext('2d');
@@ -349,21 +391,37 @@ export function initWorkoutsView(ctx) {
         statusEl.textContent = 'Camera/WebGPU unavailable — use Guided Sim or Iso Hold';
       }
     } else if (trackerMode === 'iso') {
-      statusEl.textContent = 'Isometric Hold — Breathe Steadily';
+      setIsoPaused(false);
       const loop = () => {
         if (trackerMode !== 'iso') return;
         const now = Date.now();
-        if (isoLastTs) isoElapsed += (now - isoLastTs) / 1000;
-        isoLastTs = now;
+        if (!isoPaused) {
+          if (isoLastTs) isoElapsed += (now - isoLastTs) / 1000;
+          isoLastTs = now;
+        }
         c2d.fillStyle = '#0F172A';
         c2d.fillRect(0, 0, canvas.width, canvas.height);
         const r = 34 + ((Math.sin(isoElapsed * 1.4) + 1) / 2) * 14;
-        c2d.strokeStyle = '#10B981'; c2d.lineWidth = 3;
+        c2d.strokeStyle = isoPaused ? '#F59E0B' : '#10B981'; c2d.lineWidth = 3;
         c2d.beginPath(); c2d.arc(160, 90, r, 0, Math.PI * 2); c2d.stroke();
-        document.getElementById('tracker-metric').textContent = `Hold: ${Math.floor(isoElapsed)}s`;
+        document.getElementById('tracker-metric').textContent = `Hold: ${Math.floor(isoElapsed)}s${isoPaused ? ' (Paused)' : ''}`;
         rafId = requestAnimationFrame(loop);
       };
       rafId = requestAnimationFrame(loop);
     }
+  });
+
+  document.getElementById('btn-iso-toggle')?.addEventListener('click', () => {
+    if (trackerMode !== 'iso') return;
+    setIsoPaused(!isoPaused);
+  });
+  document.getElementById('btn-iso-reset')?.addEventListener('click', () => {
+    if (trackerMode !== 'iso') return;
+    isoElapsed = 0;
+    isoLastTs = isoPaused ? 0 : Date.now();
+    document.getElementById('tracker-metric').textContent = `Hold: 0s${isoPaused ? ' (Paused)' : ''}`;
+  });
+  document.getElementById('tracker-canvas')?.addEventListener('click', () => {
+    if (trackerMode === 'iso') setIsoPaused(!isoPaused);
   });
 }
