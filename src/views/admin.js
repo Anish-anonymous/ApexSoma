@@ -845,7 +845,7 @@ export function initAdminView(ctx) {
       const select = document.getElementById('admin-user-select');
       if (!select) return;
       select.innerHTML = users.length
-        ? users.map((u) => `<option value="${escapeHtml(u.id)}">@${escapeHtml(u.username)} — ${escapeHtml(u.display_name || 'Athlete')} (${u.pro_until && Date.parse(u.pro_until) > Date.now() ? `Pro until ${new Date(u.pro_until).toLocaleDateString()}` : 'Trial/Free'}${(u.badges || []).length ? ` · ${u.badges.join(', ')}` : ''})</option>`).join('')
+        ? users.map((u) => `<option value="${escapeHtml(u.id)}">@${escapeHtml(u.username)} — ${escapeHtml(u.display_name || 'Athlete')}${u.phone ? ` · ${escapeHtml(u.phone)}` : ''} (${u.pro_until && Date.parse(u.pro_until) > Date.now() ? `Pro until ${new Date(u.pro_until).toLocaleDateString()}` : 'Trial/Free'}${(u.badges || []).length ? ` · ${u.badges.join(', ')}` : ''})</option>`).join('')
         : '<option value="">No matching users found</option>';
     } catch (err) {
       ctx.toast(`User search failed: ${err instanceof Error ? err.message : 'Unexpected error'}`);
