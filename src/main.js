@@ -64,6 +64,7 @@ const DEFAULT_STATE = {
   firstActivityDate: getTodayStr(NOW),
   profile: {
     name: 'Athlete',
+    phone: '',
     sex: 'male',
     age: 25,
     weight: 80.0,
@@ -711,7 +712,9 @@ function mapCloudProfile(profile, fallback) {
   if (!profile) return fallback;
   return {
     ...fallback,
-    name: profile.display_name || fallback.name, sex: profile.sex, age: Number(profile.age),
+    name: profile.display_name || fallback.name,
+    phone: profile.phone || fallback.phone || '',
+    sex: profile.sex, age: Number(profile.age),
     weight: Number(profile.weight_kg), height: Number(profile.height_cm), targetWeight: Number(profile.target_weight_kg),
     bodyType: profile.body_type, diet: profile.diet, trainingPref: profile.training_pref,
     unitSystem: profile.unit_system, language: profile.language
@@ -918,6 +921,7 @@ const firstLoginModal = document.getElementById('modal-first-login');
 
 let setupInputUnits = 'metric';
 let setupUsernameAvailable = null;
+let profUsernameAvailable = null;
 let profUsernameTimer = null;
 let setupUsernameTimer = null;
 let profCheckSeq = 0;
@@ -981,7 +985,8 @@ bindUsernameAvailabilityChecker(
 );
 bindUsernameAvailabilityChecker(
   'prof-username', 'prof-username-status',
-  () => profCheckSeq, (v) => { profCheckSeq = v; }
+  () => profCheckSeq, (v) => { profCheckSeq = v; },
+  (avail) => { profUsernameAvailable = avail; }
 );
 
 function updateSetupUnitLabels(units) {
@@ -1011,6 +1016,8 @@ function maybeOpenFirstLoginSetup() {
     st.className = 'mt-1 text-[11px] text-slate-400';
   }
   document.getElementById('setup-name').value = s.profile.name || '';
+  const setupPhoneEl = document.getElementById('setup-phone');
+  if (setupPhoneEl) setupPhoneEl.value = s.profile.phone || ctx.cloudSession.user?.user_metadata?.phone_number || '';
   document.getElementById('setup-sex').value = s.profile.sex || 'male';
   document.getElementById('setup-age').value = s.profile.age || 25;
   document.getElementById('setup-bodytype').value = s.profile.bodyType || 'endomorph';
@@ -1087,6 +1094,8 @@ document.getElementById('first-login-form')?.addEventListener('submit', async (e
   }
 
   ctx.state.profile.name = document.getElementById('setup-name').value.trim().slice(0, 40) || 'Athlete';
+  const setupPhoneVal = document.getElementById('setup-phone')?.value || '';
+  ctx.state.profile.phone = setupPhoneVal.replace(/[^0-9+() -]/g, '').trim().slice(0, 24);
   ctx.state.profile.sex = document.getElementById('setup-sex').value;
   ctx.state.profile.age = Math.max(16, Math.min(100, Number(document.getElementById('setup-age').value) || 25));
   ctx.state.profile.bodyType = document.getElementById('setup-bodytype').value;
@@ -1196,7 +1205,10 @@ function populateProfileInputs() {
     : t(state.profile.language, 'username_help_signed_out');
   const profUserStatus = document.getElementById('prof-username-status');
   if (profUserStatus) { profUserStatus.textContent = ''; profUserStatus.classList.add('hidden'); }
+  profUsernameAvailable = true;
   document.getElementById('prof-name').value = state.profile.name;
+  const profPhoneEl = document.getElementById('prof-phone');
+  if (profPhoneEl) profPhoneEl.value = state.profile.phone || '';
   document.getElementById('prof-sex').value = state.profile.sex;
   document.getElementById('prof-age').value = state.profile.age;
   document.getElementById('prof-weight').value = imp ? kgToLbs(state.profile.weight) : state.profile.weight;
@@ -1253,6 +1265,17 @@ document.getElementById('profile-form').addEventListener('submit', async (e) => 
     try {
       const username = normalizeUsername(document.getElementById('prof-username').value);
       if (username !== ctx.cloudSession.profile.username) {
+        if (profUsernameAvailable === false) {
+          toast(`@${username} is already taken. Choose another username.`);
+          return;
+        }
+        const available = await checkUsernameAvailable(username);
+        if (!available) {
+          const st = document.getElementById('prof-username-status');
+          if (st) { st.textContent = `✕ @${username} is already taken`; st.className = 'mt-1 text-[11px] font-semibold text-rosec'; }
+          toast(`@${username} is already taken. Choose another username.`);
+          return;
+        }
         await cloudSyncQueue;
         await updateCloudUsername(ctx.cloudSession.user.id, username);
         ctx.cloudSession.profile.username = username;
@@ -1268,12 +1291,21 @@ document.getElementById('profile-form').addEventListener('submit', async (e) => 
   const rawW = Number(document.getElementById('prof-weight').value) || (inputIsImperial ? kgToLbs(80) : 80);
   const rawT = Number(document.getElementById('prof-target').value) || (inputIsImperial ? kgToLbs(72) : 72);
   const rawH = Number(document.getElementById('prof-height').value) || (inputIsImperial ? cmToIn(175) : 175);
+  const wKg = inputIsImperial ? lbsToKg(rawW) : rawW;
+  const tKg = inputIsImperial ? lbsToKg(rawT) : rawT;
+  const hCm = inputIsImperial ? inToCm(rawH) : rawH;
+  if (!Number.isFinite(wKg) || wKg < 30 || wKg > 300 || !Number.isFinite(hCm) || hCm < 100 || hCm > 250 || !Number.isFinite(tKg) || tKg < 30 || tKg > 250) {
+    toast('Enter valid weight, height, and target weight values.');
+    return;
+  }
   ctx.state.profile.name = document.getElementById('prof-name').value.trim().slice(0, 40) || 'Athlete';
+  const profPhoneVal = document.getElementById('prof-phone')?.value || '';
+  ctx.state.profile.phone = profPhoneVal.replace(/[^0-9+() -]/g, '').trim().slice(0, 24);
   ctx.state.profile.sex = document.getElementById('prof-sex').value;
   ctx.state.profile.age = Math.max(16, Math.min(100, Number(document.getElementById('prof-age').value) || 25));
-  ctx.state.profile.weight = inputIsImperial ? lbsToKg(rawW) : rawW;
-  ctx.state.profile.targetWeight = inputIsImperial ? lbsToKg(rawT) : rawT;
-  ctx.state.profile.height = inputIsImperial ? inToCm(rawH) : rawH;
+  ctx.state.profile.weight = wKg;
+  ctx.state.profile.targetWeight = tKg;
+  ctx.state.profile.height = hCm;
   ctx.state.profile.bodyType = document.getElementById('prof-bodytype').value;
   convertCheckinInputs(ctx, ctx.checkinInputUnits, nextUnits);
   ctx.state.profile.unitSystem = nextUnits;
@@ -1328,18 +1360,23 @@ document.getElementById('btn-google-oauth').addEventListener('click', async () =
 document.getElementById('otp-email').addEventListener('input', () => {
   if (!emailCodeSent) return;
   emailCodeSent = false;
+  document.getElementById('otp-optional-fields')?.classList.remove('hidden');
   document.getElementById('otp-code').value = '';
   document.getElementById('otp-code').classList.add('hidden');
+  document.getElementById('otp-code').removeAttribute('required');
   document.getElementById('btn-otp-submit').textContent = t(ctx.state.profile.language, 'send_login_code');
 });
 document.getElementById('otp-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const email = document.getElementById('otp-email').value.trim();
   const code = document.getElementById('otp-code').value.trim();
+  const fullName = document.getElementById('otp-name')?.value.trim() || '';
+  const phoneNumber = document.getElementById('otp-phone')?.value.trim() || '';
   try {
     if (!emailCodeSent) {
-      await sendEmailOtp(email);
+      await sendEmailOtp(email, { full_name: fullName, phone_number: phoneNumber });
       emailCodeSent = true;
+      document.getElementById('otp-optional-fields')?.classList.add('hidden');
       document.getElementById('otp-code').classList.remove('hidden');
       document.getElementById('otp-code').setAttribute('required', '');
       document.getElementById('btn-otp-submit').textContent = t(ctx.state.profile.language, 'verify_code');
@@ -1349,6 +1386,11 @@ document.getElementById('otp-form').addEventListener('submit', async (e) => {
       await verifyEmailOtp(email, code);
       await activateCloudSession(await fetchVerifiedSession());
       emailCodeSent = false;
+      document.getElementById('otp-optional-fields')?.classList.remove('hidden');
+      const nEl = document.getElementById('otp-name');
+      const pEl = document.getElementById('otp-phone');
+      if (nEl) nEl.value = '';
+      if (pEl) pEl.value = '';
       closeAccessibleModal(authModal);
       await loadAdminIfAuthorized();
       toast('Signed in via verified Email OTP!');
@@ -1362,6 +1404,11 @@ document.getElementById('btn-signout').addEventListener('click', async () => {
     ctx.cloudSession = { user: null, profile: null, isAdmin: false };
     ctx.proRequests = [];
     emailCodeSent = false;
+    document.getElementById('otp-optional-fields')?.classList.remove('hidden');
+    const nEl = document.getElementById('otp-name');
+    const pEl = document.getElementById('otp-phone');
+    if (nEl) nEl.value = '';
+    if (pEl) pEl.value = '';
     document.getElementById('otp-code').value = '';
     document.getElementById('otp-code').classList.add('hidden');
     document.getElementById('otp-code').removeAttribute('required');
