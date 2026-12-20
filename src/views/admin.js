@@ -33,7 +33,7 @@ function setCheckedBadges(form, badges) {
 
 const ADMIN_ENTRY_PAGE_SIZE = 20;
 let adminData = null;
-let analyticsSummary = [];
+let analyticsSummary = { totals: [], details: {}, recent: [] };
 let editingContestId = null;
 let editingHallOfFameId = null;
 let editingFoodId = null;
@@ -42,7 +42,7 @@ let adminEntryPage = 0;
 
 export function resetAdminState() {
   adminData = null;
-  analyticsSummary = [];
+  analyticsSummary = { totals: [], details: {}, recent: [] };
   editingContestId = null;
   editingHallOfFameId = null;
   editingFoodId = null;
@@ -189,14 +189,35 @@ export function renderAdminConsole() {
   document.getElementById('admin-kpi-announcement').textContent = adminData.announcement.enabled ? 'Live' : 'Off';
 
   const usageEl = document.getElementById('admin-usage-summary');
+  const totals = Array.isArray(analyticsSummary) ? analyticsSummary : (analyticsSummary?.totals || []);
+  const details = Array.isArray(analyticsSummary) ? {} : (analyticsSummary?.details || {});
+  const recent = Array.isArray(analyticsSummary) ? [] : (analyticsSummary?.recent || []);
   if (usageEl) {
-    usageEl.innerHTML = analyticsSummary.length
-      ? analyticsSummary.map(([name, count]) => `<span class="rounded-lg border border-borderc bg-obsidian/60 px-2.5 py-1 text-[11px] text-slate-300"><strong class="text-white">${Number(count)}</strong> ${escapeHtml(name)}</span>`).join('')
+    usageEl.innerHTML = totals.length
+      ? totals.map(([name, count]) => `<span class="rounded-lg border border-borderc bg-obsidian/60 px-2.5 py-1 text-[11px] text-slate-300"><strong class="text-white">${Number(count)}</strong> ${escapeHtml(name)}</span>`).join('')
       : '<span class="text-[11px] text-slate-400">No usage events recorded in the past 7 days yet.</span>';
+  }
+  const detailsEl = document.getElementById('admin-usage-details-body');
+  if (detailsEl) {
+    const breakdownHtml = Object.entries(details).map(([evt, map]) => {
+      const items = Object.entries(map).sort((a, b) => b[1] - a[1]).slice(0, 6)
+        .map(([k, c]) => `<span class="rounded-md border border-borderc bg-surface/70 px-2 py-0.5 text-[10px] text-slate-300">${escapeHtml(k)}: <strong class="text-white">${Number(c)}</strong></span>`).join('');
+      return `<div class="space-y-1"><div class="text-[10px] font-bold uppercase tracking-wide text-skyc">${escapeHtml(evt)}</div><div class="flex flex-wrap gap-1">${items}</div></div>`;
+    }).join('');
+    const recentHtml = recent.map((row) => {
+      const pText = row.props && Object.keys(row.props).length
+        ? Object.entries(row.props).slice(0, 3).map(([k, v]) => `${k}=${v}`).join(', ')
+        : '—';
+      const ts = row.created_at ? new Date(row.created_at).toLocaleString() : '';
+      return `<div class="flex flex-wrap items-center justify-between gap-2 border-b border-borderc/60 py-1 text-[10px]"><span class="font-semibold text-white">${escapeHtml(row.event_name)}</span><span class="text-slate-300">${escapeHtml(pText)}</span><span class="text-slate-500">${escapeHtml(ts)}</span></div>`;
+    }).join('');
+    detailsEl.innerHTML = (breakdownHtml || recentHtml)
+      ? `${breakdownHtml ? `<div class="space-y-2">${breakdownHtml}</div>` : ''}${recentHtml ? `<div class="mt-3 space-y-0.5 border-t border-borderc pt-2"><div class="mb-1 text-[10px] font-bold uppercase tracking-wide text-slate-400">Latest ${recent.length} events</div>${recentHtml}</div>` : ''}`
+      : '<p class="text-[11px] text-slate-400">No detailed events recorded yet.</p>';
   }
   const scanHealthEl = document.getElementById('admin-scan-health');
   if (scanHealthEl) {
-    const map = Object.fromEntries(analyticsSummary);
+    const map = Object.fromEntries(totals);
     const ok = Number(map.meal_scan_ok || 0);
     const fail = Number(map.meal_scan_failed || 0);
     const total = ok + fail;
@@ -805,9 +826,13 @@ export function initAdminView(ctx) {
 
   document.getElementById('admin-hof-cancel-edit').addEventListener('click', resetHallOfFameEditor);
   document.getElementById('admin-guest-preview').addEventListener('change', (e) => {
-    ctx.previewCommunityAsGuest = e.currentTarget.checked;
-    renderContests(ctx);
-    renderHallOfFame(ctx);
+    const enabled = e.currentTarget.checked;
+    ctx.setGuestPreview?.(enabled);
+    if (!ctx.setGuestPreview) {
+      ctx.previewCommunityAsGuest = enabled;
+      renderContests(ctx);
+      renderHallOfFame(ctx);
+    }
   });
 
   document.getElementById('admin-pro-requests-list')?.addEventListener('click', async (e) => {
