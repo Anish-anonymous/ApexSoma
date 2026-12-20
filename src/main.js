@@ -54,6 +54,8 @@ let toastTimeout = null;
 const DEFAULT_STATE = {
   theme: 'dark',
   onboardingDismissed: false,
+  tourCompleted: false,
+  loggedWorkoutDayToday: null,
   dayType: 'training',
   eatingMode: 'standard',
   workoutEnv: 'gym',
@@ -150,7 +152,8 @@ const ctx = {
   loadContests,
   loadHallOfFame,
   loadRemoteCatalogs,
-  sanitizeWorkoutExercise
+  sanitizeWorkoutExercise,
+  setGuestPreview
 };
 
 profileInputUnits = ctx.state.profile.unitSystem;
@@ -663,10 +666,10 @@ async function loadHallOfFame() {
 function renderAuthAndAdmin() {
   const adminBtn = document.getElementById('nav-admin-btn');
   const mobileAdminBtn = document.getElementById('mobile-nav-admin-btn');
-  const adminNavGroup = document.getElementById('admin-nav-group');
   const authDot = document.getElementById('header-auth-dot');
   const settingsAuthBtn = document.getElementById('btn-settings-auth');
   const signedIn = Boolean(ctx.cloudSession.user);
+  const showAdmin = Boolean(ctx.cloudSession.isAdmin) && !ctx.previewCommunityAsGuest;
   document.getElementById('account-role-badge').classList.toggle('hidden', !ctx.cloudSession.isAdmin);
   document.getElementById('auth-modal-title').textContent = t(ctx.state.profile.language, signedIn ? 'auth_account' : 'auth_title');
   document.getElementById('auth-modal-description').textContent = signedIn
@@ -688,10 +691,26 @@ function renderAuthAndAdmin() {
   }
   const syncCopy = document.getElementById('hero-sync-copy');
   if (syncCopy) syncCopy.textContent = t(ctx.state.profile.language, signedIn ? 'sync_copy_signed_in' : 'sync_copy');
-  adminBtn.classList.toggle('hidden', !ctx.cloudSession.isAdmin);
-  mobileAdminBtn?.classList.toggle('hidden', !ctx.cloudSession.isAdmin);
-  adminNavGroup.classList.toggle('hidden', !ctx.cloudSession.isAdmin);
+  adminBtn?.classList.toggle('hidden', !showAdmin);
+  mobileAdminBtn?.classList.toggle('hidden', !showAdmin);
+  document.getElementById('guest-preview-banner')?.classList.toggle('hidden', !ctx.previewCommunityAsGuest);
   renderPlanStatus();
+}
+
+function setGuestPreview(enabled) {
+  ctx.previewCommunityAsGuest = Boolean(enabled);
+  const checkbox = document.getElementById('admin-guest-preview');
+  if (checkbox) checkbox.checked = ctx.previewCommunityAsGuest;
+  renderContests(ctx);
+  renderHallOfFame(ctx);
+  renderAuthAndAdmin();
+  if (ctx.previewCommunityAsGuest) {
+    switchTab('dashboard');
+    toast('Guest Preview active — viewing as a visitor.');
+  } else if (ctx.cloudSession.isAdmin) {
+    switchTab('admin');
+    toast('Exited Guest Preview.');
+  }
 }
 
 function renderAll() {
@@ -757,6 +776,8 @@ async function activateCloudSession(session) {
     workoutDate: wp.workoutDate || localState.workoutDate,
     firstActivityDate: wp.firstActivityDate || localState.firstActivityDate,
     onboardingDismissed: Boolean(wp.onboardingDismissed || localState.onboardingDismissed),
+    tourCompleted: Boolean(wp.tourCompleted || localState.tourCompleted),
+    loggedWorkoutDayToday: wp.loggedWorkoutDayToday || localState.loggedWorkoutDayToday || null,
     workoutProgress: wp
   }, DEFAULT_STATE);
   const baseSettings = (preferCloudSettings || (!cachedState && !localProfileChanged)) ? {
@@ -770,7 +791,9 @@ async function activateCloudSession(session) {
       dailyHabits: safeActivity.dailyHabits, habitsDate: safeActivity.habitsDate, workoutDate: safeActivity.workoutDate,
       exerciseLogs: safeActivity.exerciseLogs, completedExercises: safeActivity.completedExercises,
       swappedHomeSubs: safeActivity.swappedHomeSubs, soundEnabled: safeActivity.soundEnabled,
-      onboardingDismissed: safeActivity.onboardingDismissed
+      onboardingDismissed: safeActivity.onboardingDismissed,
+      tourCompleted: safeActivity.tourCompleted,
+      loggedWorkoutDayToday: safeActivity.loggedWorkoutDayToday
     } : {})
   } : localState;
 
@@ -1114,6 +1137,7 @@ const skipFirstLogin = () => {
   saveState();
   closeAccessibleModal(firstLoginModal);
   renderDashboard();
+  maybeStartFirstSignupTour();
 };
 document.getElementById('btn-first-login-skip')?.addEventListener('click', skipFirstLogin);
 document.getElementById('btn-first-login-skip-x')?.addEventListener('click', skipFirstLogin);
@@ -1173,6 +1197,88 @@ document.getElementById('first-login-form')?.addEventListener('submit', async (e
   renderAll();
   trackEvent('onboarding_completed', { bodyType: ctx.state.profile.bodyType, source: 'first_login' }, ctx.cloudSession.user?.id);
   toast(`Welcome to ApexSoma, @${username}!`);
+  maybeStartFirstSignupTour();
+});
+
+const TOUR_STEPS = [
+  {
+    tab: 'dashboard',
+    title: "Today's HUD & Quick Actions",
+    body: 'Track daily calories, protein, hydration, and your adaptive eating mode in one glance. Use the quick buttons to scan meals, open today’s workout, or check off water.'
+  },
+  {
+    tab: 'nutrition',
+    title: 'Nutrition & AI Meal Scan',
+    body: 'Search global dishes, tap quick repeats, or snap a meal photo to estimate macros automatically. EXIF/GPS metadata is stripped on your device before scanning.'
+  },
+  {
+    tab: 'workouts',
+    title: 'Workouts, Form Guides & Posture Camera',
+    body: 'Tap "How to do" on any exercise for step-by-step form cues & video links. Use the mirrored Posture Camera, Hold Timer, Rest Timer, or Focus Mode while training. Days rotate automatically for daily lifters.'
+  },
+  {
+    tab: 'science',
+    title: 'Progress, Contests & Settings',
+    body: 'Your progress chart automatically reflects your current weight and check-ins. Join open contests for Pro rewards & Hall of Fame badges, and manage sign-in, units, or SOS anytime inside Settings.'
+  }
+];
+const tourModal = document.getElementById('modal-tour');
+let tourIndex = 0;
+
+function renderTourStep() {
+  const step = TOUR_STEPS[tourIndex];
+  if (!step) return;
+  switchTab(step.tab);
+  document.getElementById('tour-step-badge').textContent = `Step ${tourIndex + 1} of ${TOUR_STEPS.length}`;
+  document.getElementById('tour-title').textContent = step.title;
+  document.getElementById('tour-body').textContent = step.body;
+  document.getElementById('btn-tour-prev').disabled = tourIndex === 0;
+  document.getElementById('btn-tour-next').textContent = tourIndex === TOUR_STEPS.length - 1 ? 'Start using ApexSoma' : 'Next';
+  document.getElementById('tour-dots').innerHTML = TOUR_STEPS.map((_, idx) =>
+    `<span class="h-1.5 rounded-full transition-all ${idx === tourIndex ? 'w-5 bg-ember' : 'w-1.5 bg-slate-600'}"></span>`
+  ).join('');
+}
+
+function finishTour() {
+  ctx.state.tourCompleted = true;
+  saveState();
+  closeAccessibleModal(tourModal);
+  switchTab('dashboard');
+}
+
+function maybeStartFirstSignupTour() {
+  if (!tourModal || !ctx.cloudSession.user || ctx.state.tourCompleted) return;
+  tourIndex = 0;
+  renderTourStep();
+  openAccessibleModal(tourModal, document.getElementById('btn-profile-open'));
+}
+
+document.getElementById('btn-tour-skip')?.addEventListener('click', finishTour);
+document.getElementById('btn-tour-prev')?.addEventListener('click', () => {
+  if (tourIndex > 0) { tourIndex -= 1; renderTourStep(); }
+});
+document.getElementById('btn-tour-next')?.addEventListener('click', () => {
+  if (tourIndex < TOUR_STEPS.length - 1) { tourIndex += 1; renderTourStep(); }
+  else finishTour();
+});
+document.getElementById('btn-exit-guest-preview')?.addEventListener('click', () => setGuestPreview(false));
+
+document.getElementById('upgrade-plan-cards')?.addEventListener('click', (e) => {
+  const card = e.target.closest('[data-select-plan]');
+  if (!card) return;
+  const choice = card.dataset.selectPlan === 'monthly' ? 'monthly' : 'annual';
+  document.querySelectorAll('#upgrade-plan-cards [data-select-plan]').forEach((btn) => {
+    const active = btn.dataset.selectPlan === choice;
+    btn.classList.toggle('border-ember', active && choice === 'monthly');
+    btn.classList.toggle('bg-ember/10', active && choice === 'monthly');
+    btn.classList.toggle('border-mint', active && choice === 'annual');
+    btn.classList.toggle('bg-mint/10', active && choice === 'annual');
+    btn.classList.toggle('border-borderc', !active);
+    btn.classList.toggle('bg-obsidian/60', !active);
+  });
+  const formSelect = document.querySelector('#pro-request-form select[name="plan_choice"]');
+  if (formSelect) formSelect.value = choice;
+  document.getElementById('pro-request-form')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 });
 
 document.getElementById('header-plan-pill')?.addEventListener('click', (e) => {
