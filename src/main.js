@@ -304,10 +304,15 @@ function renderPlanStatus() {
   const plan = getPlanState();
   const lang = ctx.state.profile.language || 'en';
   const pill = document.getElementById('header-plan-pill');
+  const strip = document.getElementById('plan-status-strip');
   const stripCopy = document.getElementById('plan-strip-copy');
   const upgradeBtn = document.getElementById('btn-open-upgrade');
   const accSummary = document.getElementById('account-plan-summary');
   const accBadges = document.getElementById('account-badges-list');
+
+  if (strip) {
+    strip.classList.toggle('hidden', Boolean(ctx.cloudSession.isAdmin && plan.status === 'pro'));
+  }
 
   if (pill) {
     if (plan.status === 'pro') {
@@ -392,7 +397,7 @@ function requireActivePlan(actionLabel = 'continue', triggerEl = null) {
   const plan = getPlanState();
   if (plan.status === 'guest') {
     toast(`Sign in with email to start your 7-day free trial and ${actionLabel}.`);
-    openAccessibleModal(document.getElementById('modal-auth'), triggerEl || document.getElementById('btn-auth-open'));
+    openAccessibleModal(document.getElementById('modal-auth'), triggerEl || document.getElementById('btn-profile-open'));
     return false;
   }
   if (!plan.canWriteLogs) {
@@ -656,23 +661,33 @@ async function loadHallOfFame() {
 }
 
 function renderAuthAndAdmin() {
-  const badge = document.getElementById('auth-status-label');
   const adminBtn = document.getElementById('nav-admin-btn');
   const mobileAdminBtn = document.getElementById('mobile-nav-admin-btn');
   const adminNavGroup = document.getElementById('admin-nav-group');
+  const authDot = document.getElementById('header-auth-dot');
+  const settingsAuthBtn = document.getElementById('btn-settings-auth');
+  const signedIn = Boolean(ctx.cloudSession.user);
   document.getElementById('account-role-badge').classList.toggle('hidden', !ctx.cloudSession.isAdmin);
-  document.getElementById('auth-modal-title').textContent = t(ctx.state.profile.language, ctx.cloudSession.user ? 'auth_account' : 'auth_title');
-  document.getElementById('auth-modal-description').textContent = ctx.cloudSession.user
+  document.getElementById('auth-modal-title').textContent = t(ctx.state.profile.language, signedIn ? 'auth_account' : 'auth_title');
+  document.getElementById('auth-modal-description').textContent = signedIn
     ? t(ctx.state.profile.language, 'auth_account_description')
     : t(ctx.state.profile.language, 'auth_description');
-  document.getElementById('btn-signout').classList.toggle('hidden', !ctx.cloudSession.user);
-  document.getElementById('otp-form').classList.toggle('hidden', Boolean(ctx.cloudSession.user));
-  document.getElementById('btn-google-oauth').classList.toggle('hidden', Boolean(ctx.cloudSession.user));
-  badge.textContent = ctx.cloudSession.user
-    ? (ctx.cloudSession.profile?.username ? `@${ctx.cloudSession.profile.username}` : 'Synced')
-    : t(ctx.state.profile.language, 'btn_signin');
+  document.getElementById('btn-signout').classList.toggle('hidden', !signedIn);
+  document.getElementById('otp-form').classList.toggle('hidden', signedIn);
+  document.getElementById('btn-google-oauth').classList.toggle('hidden', signedIn);
+  authDot?.classList.toggle('hidden', !signedIn);
+  if (settingsAuthBtn) {
+    if (signedIn) {
+      const handle = ctx.cloudSession.profile?.username ? `@${ctx.cloudSession.profile.username}` : '';
+      settingsAuthBtn.textContent = handle ? `${t(ctx.state.profile.language, 'sign_out')} (${handle})` : t(ctx.state.profile.language, 'sign_out');
+      settingsAuthBtn.className = 'flex-1 rounded-lg border border-rosec/40 bg-rosec/10 px-3 py-2 text-[11px] font-bold text-rose-300';
+    } else {
+      settingsAuthBtn.textContent = t(ctx.state.profile.language, 'btn_signin');
+      settingsAuthBtn.className = 'flex-1 rounded-lg bg-ember px-3 py-2 text-[11px] font-bold text-white';
+    }
+  }
   const syncCopy = document.getElementById('hero-sync-copy');
-  if (syncCopy) syncCopy.textContent = t(ctx.state.profile.language, ctx.cloudSession.user ? 'sync_copy_signed_in' : 'sync_copy');
+  if (syncCopy) syncCopy.textContent = t(ctx.state.profile.language, signedIn ? 'sync_copy_signed_in' : 'sync_copy');
   adminBtn.classList.toggle('hidden', !ctx.cloudSession.isAdmin);
   mobileAdminBtn?.classList.toggle('hidden', !ctx.cloudSession.isAdmin);
   adminNavGroup.classList.toggle('hidden', !ctx.cloudSession.isAdmin);
@@ -999,11 +1014,57 @@ function updateSetupUnitLabels(units) {
   if (tLbl) tLbl.textContent = imp ? 'Target (lbs)' : 'Target (kg)';
 }
 
+let sosTimerInterval = null;
+let sosSecondsLeft = 15;
+let pendingFirstLoginAfterSos = false;
+
+function clearSosTimer() {
+  if (sosTimerInterval) {
+    clearInterval(sosTimerInterval);
+    sosTimerInterval = null;
+  }
+}
+
+function closeSosModal() {
+  clearSosTimer();
+  closeAccessibleModal(sosModal);
+  if (pendingFirstLoginAfterSos) {
+    pendingFirstLoginAfterSos = false;
+    maybeOpenFirstLoginSetup();
+  }
+}
+
+function openSosModal(autoClose = false, triggerEl = null) {
+  if (!sosModal) return;
+  clearSosTimer();
+  const countdownEl = document.getElementById('sos-countdown');
+  const barEl = document.getElementById('sos-progress-bar');
+  if (autoClose) {
+    sosSecondsLeft = 15;
+    if (countdownEl) { countdownEl.textContent = `${sosSecondsLeft}s`; countdownEl.classList.remove('hidden'); }
+    if (barEl) { barEl.parentElement?.classList.remove('hidden'); barEl.style.width = '100%'; }
+    sosTimerInterval = setInterval(() => {
+      sosSecondsLeft -= 1;
+      if (countdownEl) countdownEl.textContent = `${Math.max(0, sosSecondsLeft)}s`;
+      if (barEl) barEl.style.width = `${Math.max(0, (sosSecondsLeft / 15) * 100)}%`;
+      if (sosSecondsLeft <= 0) closeSosModal();
+    }, 1000);
+  } else {
+    countdownEl?.classList.add('hidden');
+    barEl?.parentElement?.classList.add('hidden');
+  }
+  openAccessibleModal(sosModal, triggerEl || document.getElementById('btn-profile-open'));
+}
+
 function maybeOpenFirstLoginSetup() {
   if (!firstLoginModal || !ctx.cloudSession.user || !ctx.cloudSession.profile) return;
   const s = ctx.state;
   const isFresh = !s.onboardingDismissed && s.loggedMeals.length === 0 && s.checkins.length === 0;
   if (!isFresh) return;
+  if (sosModal && !sosModal.classList.contains('hidden')) {
+    pendingFirstLoginAfterSos = true;
+    return;
+  }
   const imp = s.profile.unitSystem === 'imperial';
   setupInputUnits = s.profile.unitSystem;
   setupUsernameAvailable = true;
@@ -1027,7 +1088,7 @@ function maybeOpenFirstLoginSetup() {
   document.getElementById('setup-target').value = imp ? kgToLbs(s.profile.targetWeight) : s.profile.targetWeight;
   document.getElementById('setup-training-pref').value = s.profile.trainingPref || 'hybrid';
   updateSetupUnitLabels(setupInputUnits);
-  openAccessibleModal(firstLoginModal, document.getElementById('btn-auth-open'));
+  openAccessibleModal(firstLoginModal, document.getElementById('btn-profile-open'));
 }
 
 document.getElementById('setup-units')?.addEventListener('change', (e) => {
@@ -1133,7 +1194,7 @@ document.getElementById('promo-redeem-form')?.addEventListener('submit', async (
   e.preventDefault();
   if (!ctx.cloudSession.user) {
     closeAccessibleModal(upgradeModal);
-    openAccessibleModal(authModal, document.getElementById('btn-auth-open'));
+    openAccessibleModal(authModal, document.getElementById('btn-profile-open'));
     return;
   }
   const input = document.getElementById('promo-code-input');
@@ -1154,7 +1215,7 @@ document.getElementById('pro-request-form')?.addEventListener('submit', async (e
   e.preventDefault();
   if (!ctx.cloudSession.user) {
     closeAccessibleModal(upgradeModal);
-    openAccessibleModal(authModal, document.getElementById('btn-auth-open'));
+    openAccessibleModal(authModal, document.getElementById('btn-profile-open'));
     return;
   }
   const values = new FormData(e.currentTarget);
@@ -1174,9 +1235,12 @@ document.getElementById('pro-request-form')?.addEventListener('submit', async (e
   }
 });
 
-document.getElementById('btn-sos-open').addEventListener('click', (e) => openAccessibleModal(sosModal, e.currentTarget));
-document.getElementById('btn-sos-close').addEventListener('click', () => closeAccessibleModal(sosModal));
-document.getElementById('btn-sos-done').addEventListener('click', () => closeAccessibleModal(sosModal));
+document.getElementById('btn-sos-open')?.addEventListener('click', (e) => {
+  closeAccessibleModal(profModal);
+  openSosModal(false, e.currentTarget);
+});
+document.getElementById('btn-sos-close')?.addEventListener('click', closeSosModal);
+document.getElementById('btn-sos-done')?.addEventListener('click', closeSosModal);
 
 function updateProfileUnitLabels(units) {
   const imperial = units === 'imperial';
@@ -1349,9 +1413,15 @@ document.getElementById('input-import-json').addEventListener('change', (e) => {
   e.target.value = '';
 });
 
-document.getElementById('btn-auth-open').addEventListener('click', (e) => {
-  renderAuthAndAdmin();
-  openAccessibleModal(authModal, e.currentTarget);
+document.getElementById('btn-settings-auth')?.addEventListener('click', async (e) => {
+  if (ctx.cloudSession.user) {
+    closeAccessibleModal(profModal);
+    document.getElementById('btn-signout')?.click();
+  } else {
+    closeAccessibleModal(profModal);
+    renderAuthAndAdmin();
+    openAccessibleModal(authModal, e.currentTarget);
+  }
 });
 document.getElementById('btn-auth-close').addEventListener('click', () => closeAccessibleModal(authModal));
 document.getElementById('btn-google-oauth').addEventListener('click', async () => {
@@ -1428,12 +1498,21 @@ document.getElementById('btn-signout').addEventListener('click', async () => {
   }
 });
 
-[profModal, authModal, sosModal, upgradeModal, firstLoginModal].filter(Boolean).forEach((m) => {
+[profModal, authModal, upgradeModal, firstLoginModal].filter(Boolean).forEach((m) => {
   m.addEventListener('click', (e) => { if (e.target === m) closeAccessibleModal(m); });
 });
-document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') [profModal, authModal, sosModal, upgradeModal, firstLoginModal].filter(Boolean).forEach(closeAccessibleModal);
+sosModal?.addEventListener('click', (e) => {
+  if (e.target === sosModal) closeSosModal();
 });
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    if (sosModal && !sosModal.classList.contains('hidden')) closeSosModal();
+    [profModal, authModal, upgradeModal, firstLoginModal].filter(Boolean).forEach(closeAccessibleModal);
+  }
+});
+
+// Display Gentle Reset (SOS) message for 15 seconds on every app open
+openSosModal(true, null);
 
 registerPWA((canInstall) => {
   const btn = document.getElementById('btn-install-pwa');
