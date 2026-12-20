@@ -34,6 +34,108 @@ export function isDurationExercise(exercise, sets) {
   return exercise.type === 'duration' || /\b\d+(?:\.\d+)?\s*min(?:ute)?s?\b/i.test(sets);
 }
 
+const expandedGuides = new Set();
+
+export function getExerciseGuide(name, fallbackNote = '') {
+  const n = String(name || '').toLowerCase();
+  if (/incline.*(press|bench)|decline.*push/.test(n)) {
+    return {
+      setup: 'Keep shoulder blades pulled back and down with feet planted firmly.',
+      form: 'Lower with control until elbows reach ~45° from your torso, then press up smoothly.',
+      tip: 'Exhale on the press; stop short of bouncing at the bottom.'
+    };
+  }
+  if (/bench press|pushup|push-up/.test(n)) {
+    return {
+      setup: 'Brace your core and keep wrists stacked directly over elbows.',
+      form: 'Lower your chest steadily under control, pause briefly, and press back up.',
+      tip: 'Keep hips level — avoid sagging or flaring elbows wide.'
+    };
+  }
+  if (/pulldown|chin-up|pull-up|dead hang|grip hang/.test(n)) {
+    return {
+      setup: 'Grip the bar or anchor just outside shoulder width and depress your shoulders.',
+      form: 'Pull elbows down toward your sides while keeping your chest tall and ribs down.',
+      tip: 'Pause at full stretch or hold with steady breathing — no shrugging.'
+    };
+  }
+  if (/row/.test(n)) {
+    return {
+      setup: 'Keep a flat, braced back and neck neutral before starting the pull.',
+      form: 'Drive elbows back and squeeze shoulder blades together for 1 second at peak.',
+      tip: 'Control the return slowly; avoid jerking with momentum.'
+    };
+  }
+  if (/squat|step-up|lunge/.test(n)) {
+    return {
+      setup: 'Stand tall with core braced and weight balanced across the whole foot.',
+      form: 'Sit hips back and down, tracking knees over toes to a controlled depth, then drive up.',
+      tip: 'Inhale on the way down; exhale as you stand.'
+    };
+  }
+  if (/deadlift|rdl|hinge|swing|glute bridge/.test(n)) {
+    return {
+      setup: 'Keep the load close to your body with shoulders packed and spine neutral.',
+      form: 'Push hips back (or drive hips up for bridges) until you feel hamstring/glute tension.',
+      tip: 'Squeeze glutes at the top without overarching your lower back.'
+    };
+  }
+  if (/plank|dead ?bug|pallof|crunch|wall sit/.test(n)) {
+    return {
+      setup: 'Tuck your pelvis slightly and brace your abs as if preparing for a light cough.',
+      form: 'Hold or move slowly while keeping your lower back neutral and hips steady.',
+      tip: 'Take slow, rhythmic breaths — never hold your breath.'
+    };
+  }
+  if (/shoulder press|pike/.test(n)) {
+    return {
+      setup: 'Brace your core and squeeze glutes to protect your lower back.',
+      form: 'Press overhead in a slight arc, finishing with biceps close to your ears.',
+      tip: 'Lower gently under control; avoid excessive arching.'
+    };
+  }
+  if (/lateral raise|face pull|y-t-w|rotation/.test(n)) {
+    return {
+      setup: 'Use a light, controllable load and keep shoulders down away from your ears.',
+      form: 'Lead smoothly through the target joint with a brief pause at peak contraction.',
+      tip: 'Keep reps strict — momentum reduces muscle tension.'
+    };
+  }
+  if (/curl|tricep|extension/.test(n)) {
+    return {
+      setup: 'Pin your upper arms steady at your sides or overhead.',
+      form: 'Bend and extend smoothly through a full comfortable range without swinging.',
+      tip: 'Use a 2-second lowering phase for better control.'
+    };
+  }
+  if (/carry|suitcase/.test(n)) {
+    return {
+      setup: 'Stand tall, pack your shoulders down, and brace your midsection evenly.',
+      form: 'Walk with short, controlled steps without leaning to either side.',
+      tip: 'Breathe calmly while maintaining grip and posture.'
+    };
+  }
+  if (/calf/.test(n)) {
+    return {
+      setup: 'Keep knees nearly straight and hold a stable support if needed.',
+      form: 'Press through the balls of your feet, pause 1 second at the top, and lower slowly.',
+      tip: 'Avoid bouncing at the bottom stretch.'
+    };
+  }
+  if (/walk|march|bike|rowing|shadowbox/.test(n)) {
+    return {
+      setup: 'Start with a relaxed posture — shoulders down, head tall.',
+      form: 'Keep a steady, repeatable rhythm at a comfortable conversational pace (Zone 2).',
+      tip: 'If you gasp for air, slow the pace slightly.'
+    };
+  }
+  return {
+    setup: 'Set up on a stable surface with core gently braced and shoulders packed.',
+    form: fallbackNote || 'Move through a comfortable, controlled range on every rep.',
+    tip: 'Exhale on effort and pause briefly at peak contraction.'
+  };
+}
+
 export function renderWorkouts(ctx) {
   const { state, workoutPlans } = ctx;
   const plan = workoutPlans[state.workoutGoal] || workoutPlans.recomp;
@@ -70,6 +172,9 @@ export function renderWorkouts(ctx) {
       : state.profile.unitSystem === 'imperial' ? kgToLbs(log.weight) : log.weight;
     const loadUnit = state.profile.unitSystem === 'imperial' ? 'lbs' : 'kg';
     const loadMax = state.profile.unitSystem === 'imperial' ? 1100 : 500;
+    const guideOpen = expandedGuides.has(ex.id);
+    const guide = getExerciseGuide(presentation.name, presentation.note);
+    const videoUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(`${presentation.name} proper form`)}`;
     return `
     <div class="space-y-2.5 rounded-xl border ${done ? 'border-mint/50 bg-mint/10' : 'border-borderc bg-obsidian/70'} p-3.5">
       <div class="flex items-start justify-between gap-2">
@@ -80,17 +185,30 @@ export function renderWorkouts(ctx) {
         <span class="shrink-0 whitespace-nowrap rounded-lg border border-skyc/25 bg-surface px-2.5 py-1 text-[11px] font-bold text-skyc">${escapeHtml(presentation.sets)}</span>
       </div>
       <div class="flex flex-wrap items-center gap-2 pt-0.5">
-        <button type="button" data-ex="${escapeHtml(ex.id)}" aria-label="${escapeHtml(t(state.profile.language, done ? 'mark_incomplete' : 'mark_complete'))}: ${escapeHtml(presentation.name)}" aria-pressed="${done}" class="compact-btn inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 py-1.5 text-xs font-semibold ${done ? 'border-mint/50 bg-mint/15 text-mint' : 'border-borderc bg-surface/80 text-slate-200 hover:border-mint/40'}">${done ? `✓ ${escapeHtml(t(state.profile.language, 'done'))}` : escapeHtml(t(state.profile.language, 'mark_complete'))}</button>
+        <button type="button" data-ex="${escapeHtml(ex.id)}" aria-label="${escapeHtml(t(state.profile.language, done ? 'mark_incomplete' : 'mark_complete'))}: ${escapeHtml(presentation.name)}" aria-pressed="${done}" class="compact-btn inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border px-3 py-1.5 text-xs font-semibold ${done ? 'border-mint/50 bg-mint/15 text-mint' : 'border-borderc bg-surface/80 text-slate-200 hover:border-mint/40'}">${done ? `✓ ${escapeHtml(t(state.profile.language, 'done'))}` : escapeHtml(t(state.profile.language, 'mark_complete'))}</button>
+        <button type="button" data-guide="${escapeHtml(ex.id)}" aria-expanded="${guideOpen}" class="compact-btn inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-borderc bg-surface/60 px-2.5 py-1.5 text-[11px] font-semibold text-slate-300 hover:border-skyc/40 hover:text-skyc">${guideOpen ? 'Hide guide ▴' : 'How to do ▾'}</button>
         ${isGym && ex.homeSub ? `<button type="button" data-swap="${escapeHtml(ex.id)}" aria-label="${escapeHtml(t(state.profile.language, substituted ? 'use_gym' : 'use_home'))} ${escapeHtml(t(state.profile.language, 'for_exercise'))} ${escapeHtml(substituted ? presentation.name : ex.name)}" class="compact-btn inline-flex items-center whitespace-nowrap rounded-lg border border-skyc/30 bg-skyc/10 px-2.5 py-1.5 text-[11px] font-semibold text-skyc hover:border-skyc/60">${substituted ? t(state.profile.language, 'use_gym') : t(state.profile.language, 'use_home')}</button>` : ''}
-        ${durationBased ? '' : `
-          <div class="ml-auto flex items-center gap-1.5">
-            <label class="sr-only" for="log-weight-${escapeHtml(ex.id)}">${escapeHtml(t(state.profile.language, 'load_for'))} ${escapeHtml(presentation.name)}</label>
-            <input id="log-weight-${escapeHtml(ex.id)}" type="number" inputmode="decimal" min="0" max="${loadMax}" step="0.5" placeholder="${loadUnit}" value="${escapeHtml(displayedLoad)}" data-log-field="weight" data-log-ex="${escapeHtml(ex.id)}" class="h-9 w-16 rounded-lg border border-borderc bg-obsidian px-2 text-center text-xs text-white" />
-            <label class="sr-only" for="log-reps-${escapeHtml(ex.id)}">${escapeHtml(t(state.profile.language, 'reps_for'))} ${escapeHtml(presentation.name)}</label>
-            <input id="log-reps-${escapeHtml(ex.id)}" type="number" inputmode="numeric" min="0" max="1000" step="1" placeholder="${escapeHtml(t(state.profile.language, 'reps_placeholder'))}" value="${escapeHtml(log.reps ?? '')}" data-log-field="reps" data-log-ex="${escapeHtml(ex.id)}" class="h-9 w-16 rounded-lg border border-borderc bg-obsidian px-2 text-center text-xs text-white" />
-          </div>
-        `}
       </div>
+      ${durationBased ? '' : `
+        <div class="grid grid-cols-2 gap-2 pt-0.5">
+          <label class="flex items-center gap-1.5 rounded-lg border border-borderc bg-obsidian/80 px-2.5 py-1 text-[11px] text-slate-400">
+            <span class="shrink-0 uppercase">${loadUnit}</span>
+            <input id="log-weight-${escapeHtml(ex.id)}" type="number" inputmode="decimal" min="0" max="${loadMax}" step="0.5" placeholder="0" aria-label="${escapeHtml(t(state.profile.language, 'load_for'))} ${escapeHtml(presentation.name)}" value="${escapeHtml(displayedLoad)}" data-log-field="weight" data-log-ex="${escapeHtml(ex.id)}" class="h-7 min-w-0 flex-1 bg-transparent text-right font-mono text-xs text-white focus:outline-none" />
+          </label>
+          <label class="flex items-center gap-1.5 rounded-lg border border-borderc bg-obsidian/80 px-2.5 py-1 text-[11px] text-slate-400">
+            <span class="shrink-0 uppercase">${escapeHtml(t(state.profile.language, 'reps_placeholder'))}</span>
+            <input id="log-reps-${escapeHtml(ex.id)}" type="number" inputmode="numeric" min="0" max="1000" step="1" placeholder="0" aria-label="${escapeHtml(t(state.profile.language, 'reps_for'))} ${escapeHtml(presentation.name)}" value="${escapeHtml(log.reps ?? '')}" data-log-field="reps" data-log-ex="${escapeHtml(ex.id)}" class="h-7 min-w-0 flex-1 bg-transparent text-right font-mono text-xs text-white focus:outline-none" />
+          </label>
+        </div>
+      `}
+      ${guideOpen ? `
+        <div class="rounded-xl border border-skyc/25 bg-surface/60 p-3 text-xs text-slate-300 space-y-1.5">
+          <div><strong class="text-white">Setup:</strong> ${escapeHtml(guide.setup)}</div>
+          <div><strong class="text-white">Execution:</strong> ${escapeHtml(guide.form)}</div>
+          <div><strong class="text-white">Tip:</strong> ${escapeHtml(guide.tip)}</div>
+          <a href="${escapeHtml(videoUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 pt-1 font-semibold text-skyc hover:underline">Watch form video &#8599;</a>
+        </div>
+      ` : ''}
     </div>
   `}).join('');
   const completionText = t(state.profile.language, 'exercise_completion', { done: doneCount, total: list.length });
@@ -194,6 +312,14 @@ export function initWorkoutsView(ctx) {
       const id = toggle.dataset.ex;
       ctx.state.completedExercises[id] = !ctx.state.completedExercises[id];
       ctx.saveState();
+      renderWorkouts(ctx);
+      return;
+    }
+    const guideBtn = e.target.closest('[data-guide]');
+    if (guideBtn) {
+      const id = guideBtn.dataset.guide;
+      if (expandedGuides.has(id)) expandedGuides.delete(id);
+      else expandedGuides.add(id);
       renderWorkouts(ctx);
       return;
     }
