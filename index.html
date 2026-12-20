@@ -28,6 +28,7 @@
         <button type="button" data-tab="science" data-i18n="nav_progress" class="tab-btn shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-300">Progress</button>
       </nav>
       <div class="order-2 flex items-center gap-2 lg:order-3">
+        <span id="offline-status-pill" role="status" class="hidden rounded-full border border-amberc/40 bg-amberc/15 px-2.5 py-1 text-[10px] font-bold text-amberc">⚡ Offline · Local</span>
         <button type="button" id="nav-admin-btn" data-tab="admin" class="hidden rounded-xl border border-amberc/40 bg-amberc/10 px-3 py-1.5 text-xs font-semibold text-amberc">Admin</button>
         <button type="button" id="btn-profile-open" class="inline-flex items-center gap-1.5 rounded-xl border border-borderc bg-surface px-3 py-1.5 text-xs font-semibold text-white hover:border-ember/50">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-slate-300" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
@@ -38,7 +39,12 @@
     </div>
   </header>
 
-  <div id="announcement-banner" role="status" class="hidden mx-auto mt-4 max-w-6xl rounded-xl border border-skyc/40 bg-skyc/10 px-4 py-3 text-sm text-white"></div>
+  <div id="announcement-banner" role="status" class="hidden mx-auto mt-4 max-w-6xl px-4">
+    <div class="flex items-start justify-between gap-3 rounded-xl border border-skyc/40 bg-skyc/10 px-4 py-3 text-sm text-white">
+      <span id="announcement-banner-text" class="min-w-0 flex-1"></span>
+      <button type="button" id="btn-dismiss-announcement" aria-label="Dismiss announcement" class="compact-btn shrink-0 rounded-lg px-2 py-0.5 text-sm leading-none text-slate-300 hover:bg-white/10 hover:text-white">&times;</button>
+    </div>
+  </div>
   <div id="maintenance-banner" role="alert" class="hidden mx-auto mt-3 max-w-6xl rounded-xl border border-amberc/50 bg-amberc/15 px-4 py-3 text-xs font-semibold text-amberc">Maintenance mode is active — some cloud features may be temporarily paused while updates run.</div>
   <div id="guest-preview-banner" role="status" class="hidden mx-auto mt-3 max-w-6xl px-4">
     <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-skyc/50 bg-skyc/15 px-3 py-2 text-xs text-white">
@@ -48,11 +54,14 @@
   </div>
   <div id="plan-status-strip" class="mx-auto mt-3 max-w-6xl px-4">
     <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-borderc bg-surface/80 px-3 py-2 text-xs">
-      <div class="flex flex-wrap items-center gap-2">
+      <div class="flex min-w-0 flex-1 flex-wrap items-center gap-2">
         <button type="button" id="header-plan-pill" class="rounded-full border border-skyc/40 bg-skyc/10 px-2.5 py-1 text-[11px] font-bold text-skyc">7d Free Trial</button>
         <span id="plan-strip-copy" class="text-slate-300">Start your 7-day free trial with an email login.</span>
       </div>
-      <button type="button" id="btn-open-upgrade" data-i18n="upgrade_cta" class="rounded-lg border border-ember/50 bg-ember/15 px-3 py-1.5 text-[11px] font-bold text-ember">Upgrade to Pro</button>
+      <div class="flex items-center gap-1.5">
+        <button type="button" id="btn-open-upgrade" data-i18n="upgrade_cta" class="rounded-lg border border-ember/50 bg-ember/15 px-3 py-1.5 text-[11px] font-bold text-ember">Upgrade to Pro</button>
+        <button type="button" id="btn-dismiss-plan-strip" aria-label="Dismiss trial banner" class="compact-btn rounded-lg px-2 py-1 text-sm leading-none text-slate-400 hover:bg-white/10 hover:text-white">&times;</button>
+      </div>
     </div>
   </div>
 
@@ -168,8 +177,16 @@
               <div class="mt-1 font-mono font-bold text-mint" id="dash-pro">—</div>
               <div class="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-surface"><div id="dash-pro-bar" class="h-full rounded-full bg-mint transition-all" style="width:0%"></div></div>
             </div>
-            <div class="rounded-xl border border-borderc bg-obsidian/70 p-3"><div class="text-slate-400" data-i18n="carbs">Smart Carbs</div><div class="mt-1 font-mono font-bold text-skyc" id="dash-carb">—</div></div>
-            <div class="rounded-xl border border-borderc bg-obsidian/70 p-3"><div class="text-slate-400" data-i18n="fats">Healthy Fats</div><div class="mt-1 font-mono font-bold text-amberc" id="dash-fat">—</div></div>
+            <div class="rounded-xl border border-borderc bg-obsidian/70 p-3">
+              <div class="text-slate-400" data-i18n="carbs">Smart Carbs</div>
+              <div class="mt-1 font-mono font-bold text-skyc" id="dash-carb">—</div>
+              <div class="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-surface"><div id="dash-carb-bar" class="h-full rounded-full bg-skyc transition-all" style="width:0%"></div></div>
+            </div>
+            <div class="rounded-xl border border-borderc bg-obsidian/70 p-3">
+              <div class="text-slate-400" data-i18n="fats">Healthy Fats</div>
+              <div class="mt-1 font-mono font-bold text-amberc" id="dash-fat">—</div>
+              <div class="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-surface"><div id="dash-fat-bar" class="h-full rounded-full bg-amberc transition-all" style="width:0%"></div></div>
+            </div>
           </div>
         </div>
       </div>
@@ -178,8 +195,14 @@
       <div id="dash-workout-preview" class="glass-card rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
         <div class="min-w-0 flex-1">
           <div class="text-[10px] font-bold uppercase tracking-wide text-mint">Today's Session Preview</div>
-          <h3 id="dash-workout-title" class="mt-0.5 truncate text-sm font-extrabold text-white">Loading workout plan...</h3>
-          <p id="dash-workout-meta" class="mt-0.5 truncate text-xs text-slate-400"></p>
+          <h3 id="dash-workout-title" class="mt-0.5 truncate text-sm font-extrabold text-white">
+            <span class="block animate-pulse space-y-2 py-0.5">
+              <span class="block h-3.5 w-48 rounded-lg bg-slate-700/60"></span>
+            </span>
+          </h3>
+          <p id="dash-workout-meta" class="mt-0.5 truncate text-xs text-slate-400">
+            <span class="block h-2.5 w-32 animate-pulse rounded-full bg-slate-800"></span>
+          </p>
         </div>
         <button type="button" id="btn-dash-open-workout" class="rounded-xl bg-mint px-3.5 py-2 text-xs font-bold text-obsidian shadow-glowMint">Open Workout &rarr;</button>
       </div>
@@ -217,7 +240,19 @@
     <!-- TAB 2: NUTRITION -->
     <section id="tab-nutrition" class="hidden space-y-5">
       <div class="glass-card rounded-2xl p-5 space-y-3">
-        <h2 class="text-lg font-bold text-white" data-i18n="nutrition_title">Nutrition</h2>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-lg font-bold text-white" data-i18n="nutrition_title">Nutrition</h2>
+          <div id="portion-multiplier-group" class="inline-flex items-center gap-1 rounded-lg border border-borderc bg-obsidian p-0.5 text-[11px]" role="group" aria-label="Portion size">
+            <button type="button" data-portion="0.5" aria-pressed="false" class="compact-btn rounded-md px-2 py-1 font-semibold text-slate-300">0.5&times;</button>
+            <button type="button" data-portion="1" aria-pressed="true" class="compact-btn rounded-md bg-ember px-2 py-1 font-bold text-white">1&times;</button>
+            <button type="button" data-portion="1.5" aria-pressed="false" class="compact-btn rounded-md px-2 py-1 font-semibold text-slate-300">1.5&times;</button>
+            <button type="button" data-portion="2" aria-pressed="false" class="compact-btn rounded-md px-2 py-1 font-semibold text-slate-300">2&times;</button>
+          </div>
+        </div>
+        <div id="frequent-meals-wrap" class="hidden space-y-1.5">
+          <div class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Quick-tap frequent meals</div>
+          <div id="frequent-meals-bar" class="flex flex-wrap gap-1.5"></div>
+        </div>
         <div class="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
           <input id="food-search" type="search" data-i18n-placeholder="food_search" data-i18n-aria-label="food_search" placeholder="Search meals or cuisines" aria-label="Search meals or cuisines" class="min-w-0 rounded-xl border border-borderc bg-obsidian px-3 py-2 text-xs text-white" />
           <select id="food-cuisine-filter" aria-label="Filter by cuisine" class="rounded-xl border border-borderc bg-obsidian px-3 py-2 text-xs text-white"><option value="all">All cuisines</option></select>
@@ -1102,6 +1137,25 @@
       <span class="truncate max-w-full" data-i18n="nav_admin">Admin</span>
     </button>
   </nav>
+
+  <div id="rest-timer-banner" role="status" aria-live="polite" class="fixed inset-x-4 top-20 z-40 mx-auto hidden max-w-sm items-center justify-between gap-3 rounded-2xl border border-amberc/50 bg-obsidian/95 px-4 py-3 shadow-2xl backdrop-blur-xl">
+    <div>
+      <div class="text-[10px] font-bold uppercase tracking-widest text-amberc">Rest Timer</div>
+      <div id="rest-banner-display" class="font-mono text-4xl font-extrabold tabular-nums text-amberc">01:00</div>
+    </div>
+    <div class="flex items-center gap-1.5">
+      <button type="button" id="btn-rest-banner-expand" class="compact-btn rounded-lg border border-skyc/40 bg-skyc/10 px-2.5 py-1.5 text-xs font-bold text-skyc">Focus</button>
+      <button type="button" id="btn-rest-banner-pause" class="compact-btn rounded-lg bg-amberc px-3 py-1.5 text-xs font-bold text-obsidian">Pause</button>
+    </div>
+  </div>
+
+  <div id="pwa-install-banner" role="region" aria-label="Install app" class="fixed inset-x-4 bottom-20 z-40 hidden max-w-sm items-center justify-between gap-3 rounded-2xl border border-mint/40 bg-surface/95 px-4 py-3 text-xs shadow-2xl backdrop-blur-xl md:bottom-5 md:left-5 md:right-auto">
+    <p class="min-w-0 flex-1 text-slate-200"><strong class="text-white">Install ApexSoma:</strong> Add to Home Screen for 1-tap offline gym access.</p>
+    <div class="flex shrink-0 items-center gap-1.5">
+      <button type="button" id="btn-pwa-banner-install" class="compact-btn rounded-lg bg-mint px-3 py-1.5 text-[11px] font-bold text-obsidian">Install</button>
+      <button type="button" id="btn-pwa-banner-dismiss" aria-label="Dismiss install prompt" class="compact-btn rounded-lg px-2 py-1 text-sm leading-none text-slate-400 hover:text-white">&times;</button>
+    </div>
+  </div>
 
   <div id="toast" role="status" aria-live="polite" class="fixed inset-x-4 bottom-20 md:bottom-5 z-50 hidden max-w-md items-center justify-between rounded-xl border border-mint/40 bg-surface px-4 py-2.5 text-xs font-semibold text-white shadow-xl sm:inset-x-auto sm:right-5">
     <span id="toast-msg"></span>
