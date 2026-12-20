@@ -303,6 +303,16 @@ function renderBadgeChipsHtml(badges) {
   }).join('');
 }
 
+const DISMISSED_PLAN_KEY = 'apexsoma_dismissed_plan_strip';
+const DISMISSED_ANNOUNCEMENT_KEY = 'apexsoma_dismissed_announcement';
+
+function getSessionFlag(key) {
+  try { return sessionStorage.getItem(key) || ''; } catch (_) { return ''; }
+}
+function setSessionFlag(key, value) {
+  try { sessionStorage.setItem(key, value); } catch (_) {}
+}
+
 function renderPlanStatus() {
   const plan = getPlanState();
   const lang = ctx.state.profile.language || 'en';
@@ -310,12 +320,16 @@ function renderPlanStatus() {
   const strip = document.getElementById('plan-status-strip');
   const stripCopy = document.getElementById('plan-strip-copy');
   const upgradeBtn = document.getElementById('btn-open-upgrade');
+  const dismissBtn = document.getElementById('btn-dismiss-plan-strip');
   const accSummary = document.getElementById('account-plan-summary');
   const accBadges = document.getElementById('account-badges-list');
 
+  const isExpired = plan.status === 'expired';
+  const dismissedStrip = !isExpired && getSessionFlag(DISMISSED_PLAN_KEY) === '1';
   if (strip) {
-    strip.classList.toggle('hidden', Boolean(ctx.cloudSession.isAdmin && plan.status === 'pro'));
+    strip.classList.toggle('hidden', Boolean((ctx.cloudSession.isAdmin && plan.status === 'pro') || dismissedStrip));
   }
+  dismissBtn?.classList.toggle('hidden', isExpired);
 
   if (pill) {
     if (plan.status === 'pro') {
@@ -419,6 +433,28 @@ async function refreshPlanSession() {
   renderAuthAndAdmin();
 }
 
+let prevHabitCount = 0;
+
+function triggerMiniConfetti(anchorEl, colors = ['#10B981', '#38BDF8', '#F97316', '#FBBF24']) {
+  const rect = anchorEl?.getBoundingClientRect?.();
+  if (!rect) return;
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2;
+  for (let i = 0; i < 12; i += 1) {
+    const angle = (Math.PI * 2 * i) / 12 + (Math.random() - 0.5) * 0.35;
+    const dist = 36 + Math.random() * 44;
+    const dot = document.createElement('span');
+    dot.className = 'apex-confetti-piece';
+    dot.style.left = `${cx}px`;
+    dot.style.top = `${cy}px`;
+    dot.style.backgroundColor = colors[i % colors.length];
+    dot.style.setProperty('--tx', `${Math.cos(angle) * dist}px`);
+    dot.style.setProperty('--ty', `${Math.sin(angle) * dist - 18}px`);
+    document.body.appendChild(dot);
+    setTimeout(() => dot.remove(), 950);
+  }
+}
+
 function renderDashboard() {
   const { state } = ctx;
   const u = state.profile.unitSystem;
@@ -431,7 +467,14 @@ function renderDashboard() {
   document.getElementById('stat-target-weight').textContent = `${tDisp} ${uLbl}`;
   document.getElementById('stat-height-badge').textContent = formatHeight(state.profile.height, u);
   document.getElementById('stat-streak').textContent = `${currentStreak}d`;
-  document.getElementById('stat-streak-flame')?.classList.toggle('streak-flame-active', currentStreak > 0);
+  const flameEl = document.getElementById('stat-streak-flame');
+  flameEl?.classList.toggle('streak-flame-active', currentStreak > 0 && currentStreak < 3);
+  flameEl?.classList.toggle('streak-milestone-flame', currentStreak >= 3);
+  if ([3, 7, 14, 30].includes(currentStreak) && getSessionFlag('apexsoma_milestone_shown') !== String(currentStreak)) {
+    setSessionFlag('apexsoma_milestone_shown', String(currentStreak));
+    if (flameEl) triggerMiniConfetti(flameEl, ['#F97316', '#FBBF24', '#FB7185']);
+    toast(`🔥 ${currentStreak}-day Never Miss Twice milestone!`);
+  }
 
   const onboardCard = document.getElementById('onboarding-card');
   if (onboardCard) {
@@ -464,9 +507,13 @@ function renderDashboard() {
   document.getElementById('dash-fat').textContent = `${logged.fat} / ${targets.fat}g`;
   const kcalBar = document.getElementById('dash-kcal-bar');
   const proBar = document.getElementById('dash-pro-bar');
+  const carbBar = document.getElementById('dash-carb-bar');
+  const fatBar = document.getElementById('dash-fat-bar');
   const kcalPct = targets.kcal > 0 ? Math.min(100, Math.round((logged.kcal / targets.kcal) * 100)) : 0;
   if (kcalBar && targets.kcal > 0) kcalBar.style.width = `${kcalPct}%`;
   if (proBar && targets.pro > 0) proBar.style.width = `${Math.min(100, Math.round((logged.pro / targets.pro) * 100))}%`;
+  if (carbBar && targets.carb > 0) carbBar.style.width = `${Math.min(100, Math.round((logged.carb / targets.carb) * 100))}%`;
+  if (fatBar && targets.fat > 0) fatBar.style.width = `${Math.min(100, Math.round((logged.fat / targets.fat) * 100))}%`;
   const kcalRing = document.getElementById('dash-kcal-ring');
   const kcalPctEl = document.getElementById('dash-kcal-pct');
   if (kcalRing) {
@@ -500,7 +547,18 @@ function renderDashboard() {
   });
 
   const completedHabits = Object.values(state.dailyHabits).filter(Boolean).length;
-  document.getElementById('habit-score').textContent = `${completedHabits} / 4`;
+  const habitScoreEl = document.getElementById('habit-score');
+  habitScoreEl.textContent = `${completedHabits} / 4`;
+  const allHabitsDone = completedHabits === 4;
+  habitScoreEl.className = allHabitsDone
+    ? 'rounded-full border border-mint/60 bg-mint/15 px-2.5 py-0.5 text-xs font-extrabold text-mint shadow-glowMint'
+    : 'text-xs font-semibold text-mint';
+  if (allHabitsDone && prevHabitCount < 4) {
+    habitScoreEl.classList.add('animate-bounce');
+    setTimeout(() => habitScoreEl.classList.remove('animate-bounce'), 1800);
+    triggerMiniConfetti(habitScoreEl);
+  }
+  prevHabitCount = completedHabits;
   const guidanceKey = { standard: 'standard_guidance', lowappetite: 'low_appetite_guidance', recovery: 'recovery_guidance' }[state.eatingMode] || 'standard_guidance';
   document.getElementById('adaptive-mode-guidance').textContent = t(state.profile.language, guidanceKey);
 
@@ -612,12 +670,17 @@ async function loadRemoteCatalogs() {
   }
 }
 
+let currentAnnouncementText = '';
+
 function renderAnnouncement(value) {
   const banner = document.getElementById('announcement-banner');
+  const textEl = document.getElementById('announcement-banner-text');
   if (!banner) return;
   const announcement = value || { enabled: false, text: '' };
-  banner.textContent = announcement.text || '';
-  banner.classList.toggle('hidden', !announcement.enabled || !announcement.text);
+  currentAnnouncementText = String(announcement.text || '').trim();
+  if (textEl) textEl.textContent = currentAnnouncementText;
+  const dismissed = currentAnnouncementText && getSessionFlag(DISMISSED_ANNOUNCEMENT_KEY) === currentAnnouncementText;
+  banner.classList.toggle('hidden', !announcement.enabled || !currentAnnouncementText || Boolean(dismissed));
 }
 
 function renderFeatureFlags(flags = ctx.featureFlags) {
@@ -1262,6 +1325,14 @@ document.getElementById('btn-tour-next')?.addEventListener('click', () => {
   else finishTour();
 });
 document.getElementById('btn-exit-guest-preview')?.addEventListener('click', () => setGuestPreview(false));
+document.getElementById('btn-dismiss-plan-strip')?.addEventListener('click', () => {
+  setSessionFlag(DISMISSED_PLAN_KEY, '1');
+  document.getElementById('plan-status-strip')?.classList.add('hidden');
+});
+document.getElementById('btn-dismiss-announcement')?.addEventListener('click', () => {
+  if (currentAnnouncementText) setSessionFlag(DISMISSED_ANNOUNCEMENT_KEY, currentAnnouncementText);
+  document.getElementById('announcement-banner')?.classList.add('hidden');
+});
 
 document.getElementById('upgrade-plan-cards')?.addEventListener('click', (e) => {
   const card = e.target.closest('[data-select-plan]');
@@ -1623,10 +1694,41 @@ openSosModal(true, null);
 registerPWA((canInstall) => {
   const btn = document.getElementById('btn-install-pwa');
   if (btn && canInstall) btn.classList.remove('hidden');
+  const banner = document.getElementById('pwa-install-banner');
+  if (banner && canInstall && getSessionFlag('apexsoma_dismissed_pwa_banner') !== '1') {
+    banner.classList.remove('hidden');
+    banner.classList.add('flex');
+  }
 });
 document.getElementById('btn-install-pwa').addEventListener('click', async () => {
-  if (await promptInstallPWA()) document.getElementById('btn-install-pwa').classList.add('hidden');
+  if (await promptInstallPWA()) {
+    document.getElementById('btn-install-pwa').classList.add('hidden');
+    document.getElementById('pwa-install-banner')?.classList.add('hidden');
+  }
 });
+document.getElementById('btn-pwa-banner-install')?.addEventListener('click', async () => {
+  if (await promptInstallPWA()) {
+    document.getElementById('btn-install-pwa')?.classList.add('hidden');
+    const banner = document.getElementById('pwa-install-banner');
+    banner?.classList.add('hidden');
+    banner?.classList.remove('flex');
+  }
+});
+document.getElementById('btn-pwa-banner-dismiss')?.addEventListener('click', () => {
+  setSessionFlag('apexsoma_dismissed_pwa_banner', '1');
+  const banner = document.getElementById('pwa-install-banner');
+  banner?.classList.add('hidden');
+  banner?.classList.remove('flex');
+});
+
+function updateOfflineIndicator() {
+  const pill = document.getElementById('offline-status-pill');
+  if (!pill) return;
+  pill.classList.toggle('hidden', navigator.onLine !== false);
+}
+window.addEventListener('online', updateOfflineIndicator);
+window.addEventListener('offline', updateOfflineIndicator);
+updateOfflineIndicator();
 
 (async () => {
   try {
