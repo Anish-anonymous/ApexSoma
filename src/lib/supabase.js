@@ -23,9 +23,20 @@ export async function signInWithGoogleOAuth() {
   if (error) throw error;
 }
 
-export async function sendEmailOtp(email) {
+export async function sendEmailOtp(email, metadata = {}) {
   if (!supabase) throw new Error('Connect Supabase in .env to send real Email OTP codes.');
-  const { error } = await supabase.auth.signInWithOtp({ email });
+  const cleanName = String(metadata.full_name || '').trim().slice(0, 40);
+  const cleanPhone = String(metadata.phone_number || '').replace(/[^0-9+() -]/g, '').trim().slice(0, 24);
+  const data = {};
+  if (cleanName) {
+    data.full_name = cleanName;
+    data.name = cleanName;
+  }
+  if (cleanPhone) data.phone_number = cleanPhone;
+  const { error } = await supabase.auth.signInWithOtp({
+    email,
+    ...(Object.keys(data).length ? { options: { data } } : {})
+  });
   if (error) throw error;
 }
 
@@ -54,7 +65,7 @@ export async function fetchVerifiedSession() {
 
   const { data: profile, error } = await supabase
     .from('profiles')
-    .select('username, display_name, role, trial_started_at, trial_ends_at, pro_until, badges, body_type, sex, age, weight_kg, height_cm, target_weight_kg, unit_system, language')
+    .select('username, display_name, phone, role, trial_started_at, trial_ends_at, pro_until, badges, body_type, sex, age, weight_kg, height_cm, target_weight_kg, unit_system, language')
     .eq('id', session.user.id)
     .maybeSingle();
   if (error) throw error;
@@ -85,7 +96,7 @@ export async function loadCloudState(userId) {
 
   const [profileResult, preferencesResult, meals, calendar, checkins] = await Promise.all([
     supabase.from('profiles')
-      .select('username, display_name, sex, age, weight_kg, height_cm, target_weight_kg, body_type, diet, training_pref, unit_system, language')
+      .select('username, display_name, phone, sex, age, weight_kg, height_cm, target_weight_kg, body_type, diet, training_pref, unit_system, language')
       .eq('id', userId)
       .maybeSingle(),
     supabase.from('user_preferences')
@@ -124,6 +135,7 @@ export async function saveCloudState(userId, username, state, today) {
     id: userId,
     username,
     display_name: profile.name,
+    phone: String(profile.phone || '').replace(/[^0-9+() -]/g, '').trim().slice(0, 24) || null,
     sex: profile.sex,
     age: profile.age,
     weight_kg: profile.weight,
