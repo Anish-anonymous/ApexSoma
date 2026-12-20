@@ -5,10 +5,31 @@ import {
   updateContestEntryStatus, updateHallOfFameEntry, deleteHallOfFameEntry,
   saveGlobalFood, saveGlobalFoodsBulk, deleteGlobalFood,
   saveWorkoutTemplate, saveWorkoutTemplatesBulk, deleteWorkoutTemplate,
-  saveAnnouncement, saveFeatureFlags
+  saveAnnouncement, saveFeatureFlags, savePricingConfig,
+  adminGrantReward, updateProRequestStatus, createPromoCode,
+  togglePromoCode, deletePromoCode, searchAdminProfiles, uploadContestImage
 } from '../lib/supabase.js';
+import { compressContestImage } from '../lib/media.js';
+import { CONTEST_CATEGORIES, formatGrantSummary, getBadgeMeta, sanitizeBadges } from '../lib/plan.js';
+import { openAccessibleModal, closeAccessibleModal } from '../lib/a11y.js';
 import { WORLD_FOODS, GOAL_WORKOUT_PLANS } from '../data/catalog.js';
 import { renderContests, renderHallOfFame } from './progress.js';
+
+function safeHttpUrl(url) {
+  const raw = String(url || '').trim();
+  return /^https?:\/\//i.test(raw) ? raw : '';
+}
+
+function getCheckedBadges(form) {
+  return sanitizeBadges([...form.querySelectorAll('input[name="badges"]:checked')].map((el) => el.value));
+}
+
+function setCheckedBadges(form, badges) {
+  const active = new Set(sanitizeBadges(badges));
+  form.querySelectorAll('input[name="badges"]').forEach((el) => {
+    el.checked = active.has(el.value);
+  });
+}
 
 const ADMIN_ENTRY_PAGE_SIZE = 20;
 let adminData = null;
@@ -68,16 +89,21 @@ function renderAdminEntries() {
   const contestNames = new Map(adminData.contests.map((contest) => [contest.id, contest.title]));
   document.getElementById('admin-contest-entries').innerHTML = pageEntries.length ? pageEntries.map((entry) => {
     const status = ['pending', 'verified', 'winner', 'flagged'].includes(entry.status) ? entry.status : 'pending';
+    const attachUrl = safeHttpUrl(entry.attachment_url);
     return `
-      <article class="rounded-xl border border-borderc bg-obsidian/60 p-3">
+      <article class="rounded-xl border ${status === 'winner' ? 'border-mint/40 bg-mint/10' : 'border-borderc bg-obsidian/60'} p-3 space-y-2">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="font-semibold text-white">${escapeHtml(contestNames.get(entry.contest_id) || 'Challenge')} · @${escapeHtml(entry.username)}</div>
-          <select data-entry-status="${escapeHtml(entry.id)}" aria-label="Entry status for @${escapeHtml(entry.username)}" class="rounded-lg border border-borderc bg-obsidian px-2 py-1 text-[10px] text-white">
-            ${['pending', 'verified', 'winner', 'flagged'].map((value) => `<option value="${value}"${value === status ? ' selected' : ''}>${value[0].toUpperCase()}${value.slice(1)}</option>`).join('')}
-          </select>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <select data-entry-status="${escapeHtml(entry.id)}" aria-label="Entry status for @${escapeHtml(entry.username)}" class="rounded-lg border border-borderc bg-obsidian px-2 py-1 text-[10px] text-white">
+              ${['pending', 'verified', 'winner', 'flagged'].map((value) => `<option value="${value}"${value === status ? ' selected' : ''}>${value[0].toUpperCase()}${value.slice(1)}</option>`).join('')}
+            </select>
+            <button type="button" data-entry-approve-winner="${escapeHtml(entry.id)}" class="rounded-lg bg-mint px-2.5 py-1 text-[10px] font-bold text-obsidian">${status === 'winner' ? 'Edit Reward' : 'Approve Winner'}</button>
+          </div>
         </div>
-        <p class="mt-1 whitespace-pre-wrap">${escapeHtml(entry.detail)}</p>
-        <p class="mt-2 text-[10px] text-slate-400">${escapeHtml(adminAuditLine(entry))}</p>
+        <p class="mt-1 break-words whitespace-pre-wrap">${escapeHtml(entry.detail)}</p>
+        ${attachUrl ? `<a href="${escapeHtml(attachUrl)}" target="_blank" rel="noopener noreferrer" class="inline-block text-[11px] font-semibold text-skyc hover:underline">View submitted image &rarr;</a>` : ''}
+        <p class="mt-1 text-[10px] text-slate-400">${escapeHtml(adminAuditLine(entry))}</p>
       </article>
     `;
   }).join('') : '<p>No entries match these filters.</p>';
@@ -161,6 +187,7 @@ export function renderAdminConsole() {
     <article class="rounded-xl border border-borderc bg-obsidian/60 p-3">
       <div class="flex flex-wrap items-start justify-between gap-2">
         <div>
+          <span class="mr-1.5 rounded-full border border-skyc/40 bg-skyc/10 px-2 py-0.5 text-[10px] font-bold uppercase text-skyc">${escapeHtml(contest.category || 'community')}</span>
           <strong class="text-white">${escapeHtml(contest.title)}</strong>
           <span class="ml-2">${isContestOpenNow(contest, now) ? 'Open' : contest.active ? 'Scheduled / closed' : 'Archived'}</span>
           <span class="ml-2 rounded-full border border-borderc px-2 py-0.5 text-[10px]">${adminData.entries.filter((e) => e.contest_id === contest.id).length} entries</span>
@@ -178,10 +205,19 @@ export function renderAdminConsole() {
 
   renderAdminEntries();
 
-  document.getElementById('admin-hof-list').innerHTML = adminData.recognitions.length ? adminData.recognitions.map((entry) => `
+  document.getElementById('admin-hof-list').innerHTML = adminData.recognitions.length ? adminData.recognitions.map((entry) => {
+    const badgesHtml = sanitizeBadges(entry.badges).map((slug) => {
+      const meta = getBadgeMeta(slug);
+      return meta ? `<span class="rounded-full border px-2 py-0.5 text-[10px] font-bold ${meta.tone}">${escapeHtml(meta.label)}</span>` : '';
+    }).join('');
+    return `
     <article class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-borderc bg-obsidian/60 p-3">
       <div>
-        <strong class="text-white">${escapeHtml(entry.display_name)} · @${escapeHtml(entry.username)}</strong>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <strong class="text-white">${escapeHtml(entry.display_name)} · @${escapeHtml(entry.username)}</strong>
+          ${badgesHtml}
+          ${entry.photo_url ? '<span class="text-[10px] text-mint">· Portrait set</span>' : ''}
+        </div>
         <p class="mt-1">${escapeHtml(entry.category)} · ${escapeHtml(entry.credit)}</p>
         <p class="mt-1 text-[10px] text-slate-400">${escapeHtml(adminAuditLine(entry))}</p>
       </div>
@@ -190,7 +226,58 @@ export function renderAdminConsole() {
         <button type="button" data-hof-delete="${escapeHtml(entry.id)}" class="rounded-lg border border-rosec/40 px-2.5 py-1.5 text-rosec">Delete</button>
       </div>
     </article>
-  `).join('') : '<p>No recognitions have been published.</p>';
+  `;
+  }).join('') : '<p>No recognitions have been published.</p>';
+
+  const proRequests = adminData.proRequests || [];
+  const pendingReqs = proRequests.filter((r) => r.status === 'pending').length;
+  const countBadge = document.getElementById('admin-pending-requests-count');
+  if (countBadge) countBadge.textContent = `${pendingReqs} pending`;
+  const reqListEl = document.getElementById('admin-pro-requests-list');
+  if (reqListEl) {
+    reqListEl.innerHTML = proRequests.length ? proRequests.map((req) => `
+      <article class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-borderc bg-obsidian/60 p-3">
+        <div>
+          <strong class="text-white">@${escapeHtml(req.username)}</strong>
+          <span class="ml-2 rounded-full border border-borderc px-2 py-0.5 text-[10px] uppercase">${escapeHtml(req.plan_choice)} · ${escapeHtml(req.status)}</span>
+          ${req.note ? `<p class="mt-1 text-[11px] text-slate-300">${escapeHtml(req.note)}</p>` : ''}
+          <p class="mt-1 text-[10px] text-slate-400">${escapeHtml(formatAdminDate(req.created_at))}</p>
+        </div>
+        ${req.status === 'pending' ? `
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" data-req-approve="${escapeHtml(req.id)}" data-req-days="30" class="rounded-lg bg-mint px-2.5 py-1.5 text-[10px] font-bold text-obsidian">+ 1m Pro</button>
+            <button type="button" data-req-approve="${escapeHtml(req.id)}" data-req-days="180" class="rounded-lg border border-mint/40 px-2.5 py-1.5 text-[10px] font-bold text-mint">+ 6m Pro</button>
+            <button type="button" data-req-approve="${escapeHtml(req.id)}" data-req-days="365" class="rounded-lg border border-skyc/40 px-2.5 py-1.5 text-[10px] font-bold text-skyc">+ 1y Pro</button>
+            <button type="button" data-req-dismiss="${escapeHtml(req.id)}" class="rounded-lg border border-rosec/40 px-2.5 py-1.5 text-[10px] text-rosec">Dismiss</button>
+          </div>
+        ` : ''}
+      </article>
+    `).join('') : '<p>No manual Pro requests yet.</p>';
+  }
+
+  const promoListEl = document.getElementById('admin-promo-list');
+  const promos = adminData.promoCodes || [];
+  if (promoListEl) {
+    promoListEl.innerHTML = promos.length ? promos.map((promo) => `
+      <article class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-borderc bg-obsidian/60 p-3">
+        <div>
+          <strong class="font-mono text-white">${escapeHtml(promo.code)}</strong>
+          <span class="ml-2 text-[10px] text-mint">${escapeHtml(formatGrantSummary(promo.pro_days, promo.grant_badges))}</span>
+          <span class="ml-2 text-[10px] text-slate-400">${Number(promo.used_count)} / ${Number(promo.max_uses)} used · ${promo.active ? 'Active' : 'Paused'}</span>
+        </div>
+        <div class="flex gap-1.5">
+          <button type="button" data-promo-toggle="${escapeHtml(promo.code)}" data-active="${promo.active ? 'true' : 'false'}" class="rounded-lg border border-borderc px-2.5 py-1.5">${promo.active ? 'Pause' : 'Activate'}</button>
+          <button type="button" data-promo-delete="${escapeHtml(promo.code)}" class="rounded-lg border border-rosec/40 px-2.5 py-1.5 text-rosec">Delete</button>
+        </div>
+      </article>
+    `).join('') : '<p>No promo codes created yet.</p>';
+  }
+
+  const pricingForm = document.getElementById('admin-pricing-form');
+  if (pricingForm && adminData.pricing) {
+    pricingForm.elements.monthlyLabel.value = adminData.pricing.monthlyLabel || '';
+    pricingForm.elements.annualLabel.value = adminData.pricing.annualLabel || '';
+  }
 
   renderAdminFoodList();
 
@@ -306,6 +393,8 @@ export function initAdminView(ctx) {
     editingHallOfFameId = null;
     const form = document.getElementById('admin-hof-form');
     form.reset();
+    form.elements.photo_url.value = '';
+    setCheckedBadges(form, []);
     updateAdminCharacterCounters(form);
     document.getElementById('admin-hof-submit').textContent = 'Publish recognition';
     document.getElementById('admin-hof-cancel-edit').classList.add('hidden');
@@ -387,6 +476,8 @@ export function initAdminView(ctx) {
     const form = e.currentTarget;
     const values = new FormData(form);
     const title = String(values.get('title') || '').trim();
+    const rawCat = String(values.get('category') || 'community');
+    const category = CONTEST_CATEGORIES.includes(rawCat) ? rawCat : 'community';
     const reward = String(values.get('reward') || '').trim();
     const description = String(values.get('description') || '').trim();
     const startsAtInput = String(values.get('starts_at') || '');
@@ -401,7 +492,7 @@ export function initAdminView(ctx) {
       ctx.toast('Choose a valid challenge schedule with the end after the start.');
       return;
     }
-    const contest = { title, reward, description, active: form.elements.active.checked, starts_at: startsAt, ends_at: endsAt };
+    const contest = { title, category, reward, description, active: form.elements.active.checked, starts_at: startsAt, ends_at: endsAt };
     const isEditing = Boolean(editingContestId);
     if (!window.confirm(isEditing ? 'Save these challenge changes?' : 'Publish this challenge to all users?')) return;
     try {
@@ -424,6 +515,7 @@ export function initAdminView(ctx) {
       const form = document.getElementById('admin-contest-form');
       editingContestId = contest.id;
       form.elements.title.value = contest.title;
+      if (form.elements.category) form.elements.category.value = CONTEST_CATEGORIES.includes(contest.category) ? contest.category : 'community';
       form.elements.reward.value = contest.reward;
       form.elements.description.value = contest.description;
       form.elements.starts_at.value = isoToScheduleInput(contest.starts_at);
@@ -489,6 +581,78 @@ export function initAdminView(ctx) {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   });
 
+  document.getElementById('admin-contest-entries').addEventListener('click', (e) => {
+    if (!ctx.cloudSession.isAdmin) return;
+    const approveBtn = e.target.closest('[data-entry-approve-winner]');
+    if (!approveBtn) return;
+    const entry = adminData?.entries.find((item) => item.id === approveBtn.dataset.entryApproveWinner);
+    if (!entry) return;
+    const contest = adminData?.contests.find((c) => c.id === entry.contest_id);
+    const modal = document.getElementById('modal-winner-grant');
+    const form = document.getElementById('admin-winner-grant-form');
+    form.reset();
+    form.elements.contest_entry_id.value = entry.id;
+    form.elements.target_user_id.value = entry.user_id || '';
+    form.elements.display_name.value = entry.username;
+    form.elements.username.value = `@${entry.username}`;
+    form.elements.category.value = contest?.title ? contest.title.slice(0, 50) : 'Contest Winner';
+    form.elements.credit.value = (entry.detail || '').slice(0, 200);
+    form.elements.pro_days.value = String(entry.reward_summary?.pro_days ?? 365);
+    setCheckedBadges(form, entry.reward_summary?.badges || (contest?.category === 'design' ? ['designer', 'developer'] : ['developer']));
+    openAccessibleModal(modal, approveBtn);
+  });
+
+  document.getElementById('btn-winner-grant-close')?.addEventListener('click', () => {
+    closeAccessibleModal(document.getElementById('modal-winner-grant'));
+  });
+  document.getElementById('modal-winner-grant')?.addEventListener('click', (e) => {
+    if (e.target === e.currentTarget) closeAccessibleModal(e.currentTarget);
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      const m = document.getElementById('modal-winner-grant');
+      if (m && !m.classList.contains('hidden')) closeAccessibleModal(m);
+    }
+  });
+
+  document.getElementById('admin-winner-grant-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!ctx.cloudSession.isAdmin) return;
+    const form = e.currentTarget;
+    const values = new FormData(form);
+    const proDays = Number(values.get('pro_days') || 0);
+    const badges = getCheckedBadges(form);
+    const entryId = String(values.get('contest_entry_id') || '');
+    const targetUserId = String(values.get('target_user_id') || '') || null;
+    const photoFile = form.elements.photo?.files?.[0] || null;
+    try {
+      let photoUrl = null;
+      if (photoFile) {
+        ctx.toast('Uploading winner portrait...');
+        const compressed = await compressContestImage(photoFile, 900);
+        photoUrl = await uploadContestImage('hof', targetUserId || entryId, compressed);
+      }
+      await adminGrantReward({
+        targetUserId,
+        proDays,
+        badges,
+        contestEntryId: entryId,
+        hofPayload: {
+          display_name: String(values.get('display_name') || '').trim(),
+          username: String(values.get('username') || '').trim(),
+          category: String(values.get('category') || '').trim(),
+          credit: String(values.get('credit') || '').trim(),
+          ...(photoUrl ? { photo_url: photoUrl } : {})
+        }
+      });
+      closeAccessibleModal(document.getElementById('modal-winner-grant'));
+      await Promise.all([loadAdminConsole(ctx), ctx.loadHallOfFame(), ctx.loadContests(), ctx.refreshPlanSession?.()]);
+      ctx.toast('Winner approved, rewards granted & published to Hall of Fame!');
+    } catch (err) {
+      ctx.toast(`Could not approve winner: ${err instanceof Error ? err.message : 'Unexpected error'}`);
+    }
+  });
+
   document.getElementById('admin-contest-entries').addEventListener('change', async (e) => {
     const select = e.target.closest('[data-entry-status]');
     if (!select || !ctx.cloudSession.isAdmin) return;
@@ -545,19 +709,28 @@ export function initAdminView(ctx) {
   document.getElementById('admin-hof-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!ctx.cloudSession.isAdmin) return;
-    const values = new FormData(e.currentTarget);
+    const form = e.currentTarget;
+    const values = new FormData(form);
     const displayName = String(values.get('display_name') || '').trim().slice(0, 80);
     const username = String(values.get('username') || '').trim().replace(/^@/, '').toLowerCase();
     const category = String(values.get('category') || '').trim().slice(0, 50);
     const credit = String(values.get('credit') || '').trim().slice(0, 200);
+    const badges = getCheckedBadges(form);
     if (!displayName || !/^[a-z0-9_]{3,20}$/.test(username) || !category || !credit) {
       ctx.toast('Enter a display name, valid username, category, and contribution.');
       return;
     }
-    const entry = { display_name: displayName, username, category, credit };
     const isEditing = Boolean(editingHallOfFameId);
     if (!window.confirm(isEditing ? 'Save this recognition?' : 'Publish this recognition?')) return;
+    const photoFile = form.elements.photo?.files?.[0] || null;
     try {
+      let photoUrl = safeHttpUrl(values.get('photo_url')) || null;
+      if (photoFile) {
+        ctx.toast('Uploading portrait photo...');
+        const compressed = await compressContestImage(photoFile, 900);
+        photoUrl = await uploadContestImage('hof', username, compressed);
+      }
+      const entry = { display_name: displayName, username, category, credit, badges, ...(photoUrl ? { photo_url: photoUrl } : {}) };
       if (editingHallOfFameId) await updateHallOfFameEntry(editingHallOfFameId, entry);
       else await addHallOfFameEntry(entry);
       resetHallOfFameEditor();
@@ -580,6 +753,8 @@ export function initAdminView(ctx) {
       form.elements.username.value = `@${entry.username}`;
       form.elements.category.value = entry.category;
       form.elements.credit.value = entry.credit;
+      form.elements.photo_url.value = entry.photo_url || '';
+      setCheckedBadges(form, entry.badges || []);
       updateAdminCharacterCounters(form);
       document.getElementById('admin-hof-submit').textContent = 'Save recognition';
       document.getElementById('admin-hof-cancel-edit').classList.remove('hidden');
@@ -605,6 +780,157 @@ export function initAdminView(ctx) {
     ctx.previewCommunityAsGuest = e.currentTarget.checked;
     renderContests(ctx);
     renderHallOfFame(ctx);
+  });
+
+  document.getElementById('admin-pro-requests-list')?.addEventListener('click', async (e) => {
+    if (!ctx.cloudSession.isAdmin) return;
+    const approve = e.target.closest('[data-req-approve]');
+    if (approve) {
+      const req = adminData?.proRequests?.find((r) => r.id === approve.dataset.reqApprove);
+      const days = Number(approve.dataset.reqDays || 30);
+      if (!req || !window.confirm(`Grant ${days} days Pro to @${req.username}?`)) return;
+      try {
+        await adminGrantReward({ targetUserId: req.user_id, proDays: days, badges: [], proRequestId: req.id });
+        await Promise.all([loadAdminConsole(ctx), ctx.refreshPlanSession?.()]);
+        ctx.toast(`Approved @${req.username} for ${days}d Pro.`);
+      } catch (err) {
+        ctx.toast(`Could not approve request: ${err instanceof Error ? err.message : 'Unexpected error'}`);
+      }
+      return;
+    }
+    const dismiss = e.target.closest('[data-req-dismiss]');
+    if (!dismiss) return;
+    try {
+      await updateProRequestStatus(dismiss.dataset.reqDismiss, 'dismissed');
+      await loadAdminConsole(ctx);
+      ctx.toast('Request dismissed.');
+    } catch (err) {
+      ctx.toast(`Could not dismiss request: ${err instanceof Error ? err.message : 'Unexpected error'}`);
+    }
+  });
+
+  const populateUserSearch = async () => {
+    if (!ctx.cloudSession.isAdmin) return;
+    const q = document.getElementById('admin-user-search')?.value || '';
+    try {
+      const users = await searchAdminProfiles(q);
+      const select = document.getElementById('admin-user-select');
+      if (!select) return;
+      select.innerHTML = users.length
+        ? users.map((u) => `<option value="${escapeHtml(u.id)}">@${escapeHtml(u.username)} — ${escapeHtml(u.display_name || 'Athlete')} (${u.pro_until && Date.parse(u.pro_until) > Date.now() ? `Pro until ${new Date(u.pro_until).toLocaleDateString()}` : 'Trial/Free'}${(u.badges || []).length ? ` · ${u.badges.join(', ')}` : ''})</option>`).join('')
+        : '<option value="">No matching users found</option>';
+    } catch (err) {
+      ctx.toast(`User search failed: ${err instanceof Error ? err.message : 'Unexpected error'}`);
+    }
+  };
+  document.getElementById('admin-user-search-btn')?.addEventListener('click', populateUserSearch);
+  document.getElementById('admin-grant-hof-toggle')?.addEventListener('change', (e) => {
+    document.getElementById('admin-grant-hof-fields')?.classList.toggle('hidden', !e.currentTarget.checked);
+  });
+
+  document.getElementById('admin-direct-grant-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!ctx.cloudSession.isAdmin) return;
+    const form = e.currentTarget;
+    const values = new FormData(form);
+    const targetUserId = String(values.get('target_user_id') || '');
+    const proDays = Number(values.get('pro_days') || 0);
+    const badges = getCheckedBadges(form);
+    const addToHof = Boolean(form.elements.add_to_hof?.checked);
+    if (!targetUserId) { ctx.toast('Select a user first using Find user.'); return; }
+    if (proDays === 0 && !badges.length && !addToHof) { ctx.toast('Choose Pro duration, a badge, or Hall of Fame.'); return; }
+    try {
+      let photoUrl = null;
+      const photoFile = addToHof ? form.elements.photo?.files?.[0] : null;
+      if (photoFile) {
+        ctx.toast('Uploading portrait...');
+        const compressed = await compressContestImage(photoFile, 900);
+        photoUrl = await uploadContestImage('hof', targetUserId, compressed);
+      }
+      await adminGrantReward({
+        targetUserId,
+        proDays,
+        badges,
+        ...(addToHof ? {
+          hofPayload: {
+            category: String(values.get('hof_category') || 'Community Contributor').trim(),
+            credit: String(values.get('hof_credit') || 'Recognized contributor').trim(),
+            ...(photoUrl ? { photo_url: photoUrl } : {})
+          }
+        } : {})
+      });
+      form.reset();
+      document.getElementById('admin-grant-hof-fields')?.classList.add('hidden');
+      await Promise.all([loadAdminConsole(ctx), ctx.loadHallOfFame(), populateUserSearch(), ctx.refreshPlanSession?.()]);
+      ctx.toast('Reward granted.');
+    } catch (err) {
+      ctx.toast(`Could not grant reward: ${err instanceof Error ? err.message : 'Unexpected error'}`);
+    }
+  });
+
+  document.getElementById('admin-promo-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!ctx.cloudSession.isAdmin) return;
+    const form = e.currentTarget;
+    const values = new FormData(form);
+    const code = String(values.get('code') || '').trim().toUpperCase();
+    const proDays = Number(values.get('pro_days') || 0);
+    const maxUses = Number(values.get('max_uses') || 1);
+    const expiresAt = scheduleInputToIso(String(values.get('expires_at') || ''));
+    const grantBadges = getCheckedBadges(form);
+    try {
+      await createPromoCode({ code, proDays, grantBadges, maxUses, expiresAt });
+      form.reset();
+      await loadAdminConsole(ctx);
+      ctx.toast(`Promo code ${code} created.`);
+    } catch (err) {
+      ctx.toast(`Could not create promo code: ${err instanceof Error ? err.message : 'Unexpected error'}`);
+    }
+  });
+
+  document.getElementById('admin-promo-list')?.addEventListener('click', async (e) => {
+    if (!ctx.cloudSession.isAdmin) return;
+    const toggle = e.target.closest('[data-promo-toggle]');
+    if (toggle) {
+      const code = toggle.dataset.promoToggle;
+      const nextActive = toggle.dataset.active !== 'true';
+      try {
+        await togglePromoCode(code, nextActive);
+        await loadAdminConsole(ctx);
+        ctx.toast(`Promo code ${code} ${nextActive ? 'activated' : 'paused'}.`);
+      } catch (err) {
+        ctx.toast(`Could not update code: ${err instanceof Error ? err.message : 'Unexpected error'}`);
+      }
+      return;
+    }
+    const del = e.target.closest('[data-promo-delete]');
+    if (!del) return;
+    const code = del.dataset.promoDelete;
+    if (!window.confirm(`Delete promo code ${code}?`)) return;
+    try {
+      await deletePromoCode(code);
+      await loadAdminConsole(ctx);
+      ctx.toast(`Promo code ${code} deleted.`);
+    } catch (err) {
+      ctx.toast(`Could not delete code: ${err instanceof Error ? err.message : 'Unexpected error'}`);
+    }
+  });
+
+  document.getElementById('admin-pricing-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!ctx.cloudSession.isAdmin) return;
+    const values = new FormData(e.currentTarget);
+    try {
+      const saved = await savePricingConfig({
+        monthlyLabel: String(values.get('monthlyLabel') || ''),
+        annualLabel: String(values.get('annualLabel') || '')
+      });
+      ctx.pricing = saved;
+      await loadAdminConsole(ctx);
+      ctx.toast('Pricing labels updated.');
+    } catch (err) {
+      ctx.toast(`Could not save pricing labels: ${err instanceof Error ? err.message : 'Unexpected error'}`);
+    }
   });
 
   document.getElementById('admin-food-form').addEventListener('submit', async (e) => {
