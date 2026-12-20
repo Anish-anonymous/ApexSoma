@@ -122,6 +122,10 @@ export function sanitizeImportedState(raw, defaultState, todayStr = getTodayStr(
     ...defaultState,
     theme: raw.theme === 'light' ? 'light' : 'dark',
     onboardingDismissed: Boolean(raw.onboardingDismissed),
+    tourCompleted: Boolean(rawProgress.tourCompleted ?? raw.tourCompleted),
+    loggedWorkoutDayToday: (rawProgress.loggedWorkoutDayToday || raw.loggedWorkoutDayToday) && /^\d{4}-\d{2}-\d{2}$/.test((rawProgress.loggedWorkoutDayToday || raw.loggedWorkoutDayToday)?.date || '')
+      ? { date: (rawProgress.loggedWorkoutDayToday || raw.loggedWorkoutDayToday).date, dayIndex: Math.max(0, Math.min(30, Number((rawProgress.loggedWorkoutDayToday || raw.loggedWorkoutDayToday).dayIndex) || 0)) }
+      : null,
     dayType: raw.dayType === 'rest' ? 'rest' : 'training',
     eatingMode: ['standard', 'lowappetite', 'recovery'].includes(raw.eatingMode) ? raw.eatingMode : 'standard',
     workoutEnv: raw.workoutEnv === 'home' ? 'home' : 'gym',
