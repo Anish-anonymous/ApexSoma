@@ -72,9 +72,24 @@ export async function renderProgress(ctx) {
     }
     const { default: Chart } = await chartModulePromise;
     if (renderVersion !== progressRenderVersion || canvas !== document.getElementById('progress-chart')) return;
-    const lastWeight = sorted.length ? sorted[sorted.length - 1].weight : state.profile.weight;
-    const labels = sorted.length ? sorted.map((entry) => entry.date) : [getTodayStr()];
-    const loggedWeights = sorted.length ? sorted.map((entry) => u === 'imperial' ? kgToLbs(entry.weight) : entry.weight) : [u === 'imperial' ? kgToLbs(lastWeight) : lastWeight];
+    const todayStr = getTodayStr();
+    const profileWeightKg = Number(state.profile.weight);
+    const hasValidProfileWeight = Number.isFinite(profileWeightKg) && profileWeightKg >= 30 && profileWeightKg <= 300;
+    const latestCheckin = sorted.length ? sorted[sorted.length - 1] : null;
+    const profileDiffers = hasValidProfileWeight && (!latestCheckin || Math.abs(latestCheckin.weight - profileWeightKg) >= 0.05);
+    const displaySeries = sorted.map((entry) => ({
+      label: entry.date,
+      weightKg: Number(entry.weight)
+    }));
+    if (profileDiffers) {
+      displaySeries.push({
+        label: latestCheckin?.date === todayStr ? `${todayStr} (profile)` : `${todayStr} (current)`,
+        weightKg: profileWeightKg
+      });
+    }
+    const lastWeight = displaySeries.length ? displaySeries[displaySeries.length - 1].weightKg : (hasValidProfileWeight ? profileWeightKg : 80);
+    const labels = displaySeries.length ? displaySeries.map((entry) => entry.label) : [todayStr];
+    const loggedWeights = displaySeries.length ? displaySeries.map((entry) => u === 'imperial' ? kgToLbs(entry.weightKg) : entry.weightKg) : [u === 'imperial' ? kgToLbs(lastWeight) : lastWeight];
     const projectedLabels = Array.from({ length: 12 }, (_, index) => t(state.profile.language, 'week_plus', { week: index + 1 }));
     const target = u === 'imperial' ? kgToLbs(state.profile.targetWeight) : state.profile.targetWeight;
     const start = u === 'imperial' ? kgToLbs(lastWeight) : lastWeight;
