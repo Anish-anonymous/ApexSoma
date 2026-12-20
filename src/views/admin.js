@@ -43,6 +43,34 @@ let adminEntryPage = 0;
 export function resetAdminState() {
   adminData = null;
   analyticsSummary = [];
+  editingContestId = null;
+  editingHallOfFameId = null;
+  editingFoodId = null;
+  editingWorkoutTemplateId = null;
+  adminEntryPage = 0;
+
+  for (const id of [
+    'admin-contests-list', 'admin-contest-entries', 'admin-hof-list',
+    'admin-pro-requests-list', 'admin-promo-list', 'admin-food-list',
+    'admin-workout-list', 'admin-usage-summary'
+  ]) {
+    const el = document.getElementById(id);
+    if (el) el.innerHTML = '';
+  }
+  for (const id of ['admin-kpi-challenges', 'admin-kpi-pending', 'admin-kpi-recognitions']) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = '0';
+  }
+  const annKpi = document.getElementById('admin-kpi-announcement');
+  if (annKpi) annKpi.textContent = 'Off';
+  const reqCount = document.getElementById('admin-pending-requests-count');
+  if (reqCount) reqCount.textContent = '0 pending';
+  const scanHealth = document.getElementById('admin-scan-health');
+  if (scanHealth) scanHealth.textContent = '';
+  const userSelect = document.getElementById('admin-user-select');
+  if (userSelect) userSelect.innerHTML = '<option value="">Search or load users above...</option>';
+  const userSearch = document.getElementById('admin-user-search');
+  if (userSearch) userSearch.value = '';
 }
 
 function isContestOpenNow(contest, now = Date.now()) {
