@@ -15,6 +15,28 @@ let isoPaused = false;
 let restTimerInterval = null;
 let restTimerEndsAt = 0;
 let restTimerSeconds = 60;
+let wakeLockSentinel = null;
+
+async function requestWakeLock() {
+  try {
+    if (!('wakeLock' in navigator) || wakeLockSentinel) return;
+    wakeLockSentinel = await navigator.wakeLock.request('screen');
+    wakeLockSentinel.addEventListener('release', () => { wakeLockSentinel = null; });
+  } catch (_) {
+    wakeLockSentinel = null;
+  }
+}
+
+async function releaseWakeLock() {
+  try {
+    if (wakeLockSentinel) {
+      await wakeLockSentinel.release();
+      wakeLockSentinel = null;
+    }
+  } catch (_) {
+    wakeLockSentinel = null;
+  }
+}
 
 export function getExercisePresentation(exercise, substituted, homeList = []) {
   if (!substituted || !exercise.homeSub) {
@@ -260,7 +282,7 @@ function renderFocusExerciseCard(ctx, list = null, homeList = [], isGym = true) 
 }
 
 function playRestCompleteCue(soundEnabled = true) {
-  try { navigator.vibrate?.([120, 60, 180]); } catch (_) {}
+  try { navigator.vibrate?.([100, 50, 100]); } catch (_) {}
   if (!soundEnabled) return;
   try {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -318,10 +340,20 @@ export function initWorkoutsView(ctx) {
     document.getElementById('timer-display').textContent = formattedTime;
     const focusDisplay = document.getElementById('focus-timer-display');
     if (focusDisplay) focusDisplay.textContent = formattedTime;
+    const bannerEl = document.getElementById('rest-timer-banner');
+    const bannerDisplay = document.getElementById('rest-banner-display');
+    const focusOpen = focusOverlay && !focusOverlay.classList.contains('hidden');
+    if (bannerDisplay) bannerDisplay.textContent = formattedTime;
+    if (bannerEl) {
+      const showBanner = isRunning && !focusOpen;
+      bannerEl.classList.toggle('hidden', !showBanner);
+      bannerEl.classList.toggle('flex', showBanner);
+    }
     if (isRunning && remaining === 0) {
       clearInterval(restTimerInterval);
       restTimerInterval = null;
       restTimerEndsAt = 0;
+      if (!focusOpen) void releaseWakeLock();
       document.getElementById('btn-timer-toggle').textContent = t(ctx.state.profile.language, 'timer_start');
       const focusToggle = document.getElementById('btn-focus-timer-toggle');
       if (focusToggle) focusToggle.textContent = 'Start Rest';
@@ -452,7 +484,17 @@ export function initWorkoutsView(ctx) {
     document.getElementById('btn-timer-toggle').textContent = t(ctx.state.profile.language, 'timer_pause');
     const focusToggle = document.getElementById('btn-focus-timer-toggle');
     if (focusToggle) focusToggle.textContent = 'Pause';
+    void requestWakeLock();
     restTimerInterval = setInterval(updateRestTimer, 250);
+    updateRestTimer();
+  });
+
+  document.getElementById('btn-rest-banner-pause')?.addEventListener('click', () => {
+    document.getElementById('btn-timer-toggle')?.click();
+    updateRestTimer();
+  });
+  document.getElementById('btn-rest-banner-expand')?.addEventListener('click', () => {
+    document.getElementById('btn-focus-mode-open')?.click();
   });
 
   const focusOverlay = document.getElementById('modal-workout-focus');
@@ -465,6 +507,7 @@ export function initWorkoutsView(ctx) {
     focusExIndex = firstUndone >= 0 ? firstUndone : 0;
     focusOverlay.classList.remove('hidden');
     focusOverlay.classList.add('flex');
+    void requestWakeLock();
     renderFocusExerciseCard(ctx);
     updateRestTimer();
   });
@@ -488,6 +531,12 @@ export function initWorkoutsView(ctx) {
     if (!focusOverlay) return;
     focusOverlay.classList.add('hidden');
     focusOverlay.classList.remove('flex');
+    if (!restTimerInterval) void releaseWakeLock();
+    updateRestTimer();
+  });
+  document.addEventListener('visibilitychange', () => {
+    const focusOpen = focusOverlay && !focusOverlay.classList.contains('hidden');
+    if (document.visibilityState === 'visible' && (focusOpen || restTimerInterval)) void requestWakeLock();
   });
   focusOverlay?.addEventListener('click', (e) => {
     const preset = e.target.closest('[data-focus-sec]');
