@@ -10,8 +10,8 @@
   <link rel="apple-touch-icon" href="%BASE_URL%icons/icon-192.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
-  <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" /></noscript>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+  <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" /></noscript>
 </head>
 <body class="min-h-screen">
   <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-xl focus:bg-ember focus:px-4 focus:py-2 focus:text-xs focus:font-bold focus:text-white">Skip to content</a>
@@ -43,6 +43,15 @@
 
   <div id="announcement-banner" role="status" class="hidden mx-auto mt-4 max-w-6xl rounded-xl border border-skyc/40 bg-skyc/10 px-4 py-3 text-sm text-white"></div>
   <div id="maintenance-banner" role="alert" class="hidden mx-auto mt-3 max-w-6xl rounded-xl border border-amberc/50 bg-amberc/15 px-4 py-3 text-xs font-semibold text-amberc">Maintenance mode is active — some cloud features may be temporarily paused while updates run.</div>
+  <div id="plan-status-strip" class="mx-auto mt-3 max-w-6xl px-4">
+    <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-borderc bg-surface/80 px-3 py-2 text-xs">
+      <div class="flex flex-wrap items-center gap-2">
+        <button type="button" id="header-plan-pill" class="rounded-full border border-skyc/40 bg-skyc/10 px-2.5 py-1 text-[11px] font-bold text-skyc">7d Free Trial</button>
+        <span id="plan-strip-copy" class="text-slate-300">Start your 7-day free trial with an email login.</span>
+      </div>
+      <button type="button" id="btn-open-upgrade" data-i18n="upgrade_cta" class="rounded-lg border border-ember/50 bg-ember/15 px-3 py-1.5 text-[11px] font-bold text-ember">Upgrade to Pro</button>
+    </div>
+  </div>
 
   <main id="main-content" class="mx-auto max-w-6xl px-4 py-6 space-y-6 pb-24 md:pb-20">
     <!-- TAB 1: DASHBOARD -->
@@ -74,47 +83,102 @@
           </div>
         </form>
       </div>
-      <div class="glass-card rounded-2xl p-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+      <div id="dash-contest-banner" class="hidden glass-card rounded-2xl border border-mint/40 p-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <span class="rounded-full border border-mint/40 bg-mint/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-mint">Community Contests</span>
+            <h2 id="dash-contest-title" class="mt-1 text-sm font-extrabold text-white">Open Challenges &amp; Rewards</h2>
+            <p id="dash-contest-subtitle" class="text-xs text-slate-300">Designers &amp; developers can win 1 year Pro + Developer badge + Hall of Fame recognition.</p>
+          </div>
+          <button type="button" id="btn-dash-open-contests" class="rounded-xl bg-mint px-3.5 py-2 text-xs font-bold text-obsidian">Explore contests</button>
+        </div>
+      </div>
+
+      <div class="glass-card-hero rounded-2xl p-5 sm:p-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <h1 class="text-2xl font-extrabold text-white" data-i18n="hero_greet">Built for Your Body Type, Athlete.</h1>
+          <h1 class="text-2xl font-extrabold tracking-tight text-white" data-i18n="hero_greet">Built for Your Body Type, Athlete.</h1>
           <p id="hero-sync-copy" class="mt-1 text-xs text-slate-400" data-i18n="sync_copy">Your data stays on this device unless you sign in to sync across devices.</p>
         </div>
-        <div class="grid grid-cols-3 gap-3 text-center">
-          <div class="rounded-xl border border-borderc bg-obsidian p-3">
+        <div class="grid grid-cols-3 gap-2.5 text-center">
+          <div class="rounded-xl border border-borderc bg-obsidian/80 p-3">
             <div class="min-w-0 break-words text-[9px] uppercase leading-tight text-slate-400 sm:text-[10px]" data-i18n="stat_current">Current</div>
-            <div class="whitespace-nowrap text-base font-extrabold text-white sm:text-lg" id="stat-current-weight">—</div>
+            <div class="whitespace-nowrap font-mono text-base font-bold text-white sm:text-lg" id="stat-current-weight">—</div>
             <div class="text-[10px] text-slate-400" id="stat-height-badge">—</div>
           </div>
-          <div class="rounded-xl border border-borderc bg-obsidian p-3">
+          <div class="rounded-xl border border-borderc bg-obsidian/80 p-3">
             <div class="min-w-0 break-words text-[9px] uppercase leading-tight text-slate-400 sm:text-[10px]" data-i18n="stat_target">Target</div>
-            <div class="whitespace-nowrap text-base font-extrabold text-mint sm:text-lg" id="stat-target-weight">—</div>
+            <div class="whitespace-nowrap font-mono text-base font-bold text-mint sm:text-lg" id="stat-target-weight">—</div>
           </div>
-          <div class="rounded-xl border border-borderc bg-obsidian p-3">
+          <div class="rounded-xl border border-ember/30 bg-obsidian/80 p-3">
             <div class="min-w-0 break-words text-[9px] uppercase leading-tight text-slate-400 sm:text-[10px]" data-i18n="stat_streak">Never Miss 2x</div>
-            <div class="text-lg font-extrabold text-ember" id="stat-streak">0d</div>
+            <div class="flex items-center justify-center gap-1 font-mono text-lg font-extrabold text-ember">
+              <span id="stat-streak-flame" aria-hidden="true">🔥</span>
+              <span id="stat-streak">0d</span>
+            </div>
           </div>
         </div>
       </div>
 
-      <div class="glass-card rounded-2xl p-5 space-y-3">
+      <!-- Quick Actions Bar -->
+      <div class="grid grid-cols-3 gap-2.5">
+        <button type="button" id="btn-quick-scan-meal" class="glass-card flex items-center justify-center gap-1.5 rounded-xl px-3 py-3 text-xs font-bold text-white hover:border-ember/60">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-ember" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
+          <span class="truncate">Scan Meal</span>
+        </button>
+        <button type="button" id="btn-quick-start-workout" class="glass-card flex items-center justify-center gap-1.5 rounded-xl px-3 py-3 text-xs font-bold text-white hover:border-mint/60">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-mint" aria-hidden="true"><path d="m6.5 6.5 11 11"/><path d="m21 21-1-1"/><path d="m3 3 1 1"/><path d="m18 22 4-4"/><path d="m2 6 4-4"/><path d="m3 10 7-7"/><path d="m14 21 7-7"/></svg>
+          <span class="truncate">Start Gym</span>
+        </button>
+        <button type="button" id="btn-quick-water" class="glass-card flex items-center justify-center gap-1.5 rounded-xl px-3 py-3 text-xs font-bold text-white hover:border-skyc/60">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-skyc" aria-hidden="true"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>
+          <span class="truncate">+Water</span>
+        </button>
+      </div>
+
+      <!-- Today's HUD: Calorie Ring + Macros -->
+      <div class="glass-card rounded-2xl p-5 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h2 class="text-base font-bold text-white" data-i18n="sec_eating">Today's Adaptive Eating Mode</h2>
-          <button type="button" id="btn-dash-log-meal" data-i18n="dash_log_meal" class="rounded-xl bg-ember px-3 py-1.5 text-xs font-bold text-white">+ Log meal</button>
+          <button type="button" id="btn-dash-log-meal" data-i18n="dash_log_meal" class="rounded-xl bg-ember px-3 py-1.5 text-xs font-bold text-white shadow-glowEmber">+ Log meal</button>
         </div>
-        <div class="grid grid-cols-2 gap-3 sm:grid-cols-4 text-xs">
-          <div class="rounded-xl border border-borderc bg-obsidian p-3">
-            <div class="text-slate-400" data-i18n="calories">Calories</div>
-            <div class="mt-1 font-bold text-white" id="dash-kcal">—</div>
-            <div class="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-surface"><div id="dash-kcal-bar" class="h-full rounded-full bg-ember transition-all" style="width:0%"></div></div>
+        <div class="grid gap-4 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-center">
+          <div class="flex justify-center">
+            <div class="relative h-28 w-28">
+              <svg class="h-full w-full -rotate-90" viewBox="0 0 100 100" aria-hidden="true">
+                <circle cx="50" cy="50" r="42" fill="none" stroke="rgba(148,163,184,0.18)" stroke-width="9" />
+                <circle id="dash-kcal-ring" cx="50" cy="50" r="42" fill="none" stroke="#F97316" stroke-width="9" stroke-linecap="round" stroke-dasharray="263.89" stroke-dashoffset="263.89" class="ring-progress" />
+              </svg>
+              <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+                <span id="dash-kcal-pct" class="font-mono text-lg font-extrabold text-white">0%</span>
+                <span class="text-[9px] font-semibold uppercase tracking-wide text-slate-400">kcal</span>
+              </div>
+            </div>
           </div>
-          <div class="rounded-xl border border-borderc bg-obsidian p-3">
-            <div class="text-slate-400" data-i18n="protein">Protein</div>
-            <div class="mt-1 font-bold text-mint" id="dash-pro">—</div>
-            <div class="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-surface"><div id="dash-pro-bar" class="h-full rounded-full bg-mint transition-all" style="width:0%"></div></div>
+          <div class="grid grid-cols-2 gap-2.5 text-xs">
+            <div class="rounded-xl border border-borderc bg-obsidian/70 p-3">
+              <div class="text-slate-400" data-i18n="calories">Calories</div>
+              <div class="mt-1 font-mono font-bold text-white" id="dash-kcal">—</div>
+              <div class="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-surface"><div id="dash-kcal-bar" class="h-full rounded-full bg-ember transition-all" style="width:0%"></div></div>
+            </div>
+            <div class="rounded-xl border border-borderc bg-obsidian/70 p-3">
+              <div class="text-slate-400" data-i18n="protein">Protein</div>
+              <div class="mt-1 font-mono font-bold text-mint" id="dash-pro">—</div>
+              <div class="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-surface"><div id="dash-pro-bar" class="h-full rounded-full bg-mint transition-all" style="width:0%"></div></div>
+            </div>
+            <div class="rounded-xl border border-borderc bg-obsidian/70 p-3"><div class="text-slate-400" data-i18n="carbs">Smart Carbs</div><div class="mt-1 font-mono font-bold text-skyc" id="dash-carb">—</div></div>
+            <div class="rounded-xl border border-borderc bg-obsidian/70 p-3"><div class="text-slate-400" data-i18n="fats">Healthy Fats</div><div class="mt-1 font-mono font-bold text-amberc" id="dash-fat">—</div></div>
           </div>
-          <div class="rounded-xl border border-borderc bg-obsidian p-3"><div class="text-slate-400" data-i18n="carbs">Smart Carbs</div><div class="mt-1 font-bold text-skyc" id="dash-carb">—</div></div>
-          <div class="rounded-xl border border-borderc bg-obsidian p-3"><div class="text-slate-400" data-i18n="fats">Healthy Fats</div><div class="mt-1 font-bold text-amberc" id="dash-fat">—</div></div>
         </div>
+      </div>
+
+      <!-- Smart Workout Preview -->
+      <div id="dash-workout-preview" class="glass-card rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="min-w-0 flex-1">
+          <div class="text-[10px] font-bold uppercase tracking-wide text-mint">Today's Session Preview</div>
+          <h3 id="dash-workout-title" class="mt-0.5 truncate text-sm font-extrabold text-white">Loading workout plan...</h3>
+          <p id="dash-workout-meta" class="mt-0.5 truncate text-xs text-slate-400"></p>
+        </div>
+        <button type="button" id="btn-dash-open-workout" class="rounded-xl bg-mint px-3.5 py-2 text-xs font-bold text-obsidian shadow-glowMint">Open Workout &rarr;</button>
       </div>
       <div class="grid gap-4 lg:grid-cols-2">
         <section class="glass-card rounded-2xl p-5 space-y-3" aria-labelledby="habits-title">
@@ -167,6 +231,9 @@
           <span title="Photo location and device metadata are removed before analysis." aria-label="Photo privacy: location and device metadata are removed before analysis." class="cursor-help text-xs text-slate-400">ⓘ</span>
           <img id="food-photo-preview" alt="Meal preview" class="hidden h-12 w-12 rounded-xl object-cover border border-borderc" />
           <span id="photo-scan-status" class="text-xs text-slate-400"></span>
+        </div>
+        <div id="photo-scan-radar" class="hidden scan-radar-track h-1.5 w-full rounded-full bg-surface">
+          <div class="scan-radar-bar rounded-full"></div>
         </div>
         <div class="border-t border-borderc pt-2">
           <h3 class="text-xs font-semibold text-slate-400" data-i18n="quick_repeat">Quick repeat</h3>
@@ -233,9 +300,12 @@
           </div>
         </div>
         <div id="exercise-list" class="space-y-2.5"></div>
-        <div class="flex flex-wrap items-center justify-between gap-2 border-t border-borderc pt-3">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-t border-borderc pt-3">
           <span id="workout-completion-text" class="text-xs text-slate-400">0 exercises completed</span>
-          <button type="button" id="btn-finish-workout" data-i18n="finish_workout" class="rounded-xl bg-mint px-4 py-2 text-xs font-bold text-obsidian">Complete &amp; log today's workout</button>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" id="btn-focus-mode-open" class="rounded-xl border border-skyc/40 bg-skyc/10 px-3 py-2 text-xs font-bold text-skyc">Focus Mode</button>
+            <button type="button" id="btn-finish-workout" data-i18n="finish_workout" class="rounded-xl bg-mint px-4 py-2 text-xs font-bold text-obsidian">Complete &amp; log today's workout</button>
+          </div>
         </div>
       </div>
       <div id="rest-timer" class="glass-card flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4">
@@ -293,16 +363,25 @@
       <div id="community-hof-card" class="glass-card hidden rounded-2xl p-5 space-y-3">
         <div>
           <h2 class="text-lg font-bold text-white">Community Hall of Fame</h2>
-          <p class="text-xs text-slate-400">Recognitions are published by an authorized administrator.</p>
+          <p class="text-xs text-slate-400">Approved contest winners &amp; contributors recognized by an administrator.</p>
         </div>
         <div id="hall-of-fame-list" class="grid gap-3 md:grid-cols-2">
           <p class="text-xs text-slate-400">Loading recognitions...</p>
         </div>
       </div>
       <div id="community-challenges-card" class="glass-card hidden rounded-2xl p-5 space-y-3">
-        <div>
-          <h2 class="text-lg font-bold text-white">ApexSoma Challenges</h2>
-          <p class="text-xs text-slate-400">Join an active challenge with your verified account. Your entry is visible to you and authorized administrators.</p>
+        <div class="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h2 class="text-lg font-bold text-white">ApexSoma Contests</h2>
+            <p class="text-xs text-slate-400">Open to Designers, Developers &amp; Athletes. Sign in with email to submit an entry and get a free 7-day Pro trial.</p>
+          </div>
+        </div>
+        <div id="contest-category-filter" class="flex flex-wrap gap-1.5" role="group" aria-label="Filter contests by category">
+          <button type="button" data-contest-cat="all" aria-pressed="true" class="tab-btn active rounded-lg border border-borderc px-3 py-1.5 text-xs font-semibold text-white">All</button>
+          <button type="button" data-contest-cat="design" aria-pressed="false" class="tab-btn rounded-lg border border-borderc px-3 py-1.5 text-xs font-semibold text-slate-300">Designers</button>
+          <button type="button" data-contest-cat="development" aria-pressed="false" class="tab-btn rounded-lg border border-borderc px-3 py-1.5 text-xs font-semibold text-slate-300">Developers</button>
+          <button type="button" data-contest-cat="fitness" aria-pressed="false" class="tab-btn rounded-lg border border-borderc px-3 py-1.5 text-xs font-semibold text-slate-300">Fitness</button>
+          <button type="button" data-contest-cat="community" aria-pressed="false" class="tab-btn rounded-lg border border-borderc px-3 py-1.5 text-xs font-semibold text-slate-300">Community</button>
         </div>
         <div id="contests-list" class="space-y-3">
           <p class="text-xs text-slate-400">Loading challenges...</p>
@@ -318,6 +397,7 @@
         <button type="button" data-admin-subtab="hof" aria-pressed="false" class="tab-btn rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-300">Hall of Fame</button>
         <button type="button" data-admin-subtab="foods" aria-pressed="false" class="tab-btn rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-300">Foods</button>
         <button type="button" data-admin-subtab="workouts" aria-pressed="false" class="tab-btn rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-300">Workouts</button>
+        <button type="button" data-admin-subtab="grants" aria-pressed="false" class="tab-btn rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-300">Pro &amp; Grants</button>
         <button type="button" data-admin-subtab="config" aria-pressed="false" class="tab-btn rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-300">Flags &amp; Banner</button>
         <button type="button" data-admin-subtab="all" aria-pressed="false" class="tab-btn rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-300">All</button>
       </div>
@@ -368,7 +448,13 @@
         <h3 class="font-bold text-white">Create a challenge</h3>
         <form id="admin-contest-form" class="grid gap-3 md:grid-cols-2">
           <label class="admin-field">Challenge title<input name="title" maxlength="80" required placeholder="Challenge title" aria-label="Challenge title" class="rounded-xl border border-borderc bg-obsidian px-3 py-2 text-xs text-white" /></label>
-          <label class="admin-field">Reward or recognition<input name="reward" maxlength="100" required placeholder="Reward or recognition" aria-label="Reward or recognition" class="rounded-xl border border-borderc bg-obsidian px-3 py-2 text-xs text-white" /></label>
+          <label class="admin-field">Category<select name="category" aria-label="Contest category" class="rounded-xl border border-borderc bg-obsidian px-3 py-2 text-xs text-white">
+            <option value="design">Designers</option>
+            <option value="development">Developers</option>
+            <option value="fitness">Fitness</option>
+            <option value="community">Community</option>
+          </select></label>
+          <label class="admin-field md:col-span-2">Reward or recognition<input name="reward" maxlength="100" required placeholder="e.g. 1 Year Pro + Developer Badge + Hall of Fame" aria-label="Reward or recognition" class="rounded-xl border border-borderc bg-obsidian px-3 py-2 text-xs text-white" /></label>
           <label class="admin-field md:col-span-2">Challenge details<textarea name="description" maxlength="500" required placeholder="Challenge details" aria-label="Challenge details" class="min-h-20 rounded-xl border border-borderc bg-obsidian px-3 py-2 text-xs text-white"></textarea></label>
           <label class="text-xs text-slate-300">Starts at (optional)<input name="starts_at" type="datetime-local" class="mt-1 w-full rounded-xl border border-borderc bg-obsidian px-3 py-2 text-xs text-white" /></label>
           <label class="text-xs text-slate-300">Ends at (optional)<input name="ends_at" type="datetime-local" class="mt-1 w-full rounded-xl border border-borderc bg-obsidian px-3 py-2 text-xs text-white" /></label>
@@ -409,12 +495,116 @@
           <label class="admin-field">Public username<input name="username" minlength="3" maxlength="21" pattern="@?[A-Za-z0-9_]{3,20}" required placeholder="@username" aria-label="Public username" class="rounded-xl border border-borderc bg-obsidian px-3 py-2 text-xs text-white" /></label>
           <label class="admin-field">Recognition category<input name="category" maxlength="50" required placeholder="Recognition category" aria-label="Recognition category" class="rounded-xl border border-borderc bg-obsidian px-3 py-2 text-xs text-white" /></label>
           <label class="admin-field">Contribution or achievement<input name="credit" maxlength="200" required placeholder="Contribution or achievement" aria-label="Contribution or achievement" class="rounded-xl border border-borderc bg-obsidian px-3 py-2 text-xs text-white" /></label>
+          <label class="text-xs text-slate-300 md:col-span-2">Winner photo (optional portrait, compressed &lt; 3 MB)<input name="photo" type="file" accept="image/png,image/jpeg,image/webp" class="mt-1 block w-full text-xs text-slate-400" /></label>
+          <input name="photo_url" type="hidden" />
+          <div class="flex flex-wrap gap-3 text-xs text-slate-300 md:col-span-2">
+            <span class="font-semibold text-white">Badges:</span>
+            <label class="inline-flex items-center gap-1.5"><input type="checkbox" name="badges" value="developer" class="accent-skyc" /> Developer</label>
+            <label class="inline-flex items-center gap-1.5"><input type="checkbox" name="badges" value="designer" class="accent-ember" /> Designer</label>
+            <label class="inline-flex items-center gap-1.5"><input type="checkbox" name="badges" value="contributor" class="accent-mint" /> Contributor</label>
+            <label class="inline-flex items-center gap-1.5"><input type="checkbox" name="badges" value="founder" class="accent-amberc" /> Founder</label>
+          </div>
           <div class="flex gap-2 md:col-span-2">
             <button id="admin-hof-submit" type="submit" class="admin-primary-btn rounded-xl px-4 py-2 text-xs font-bold">Publish recognition</button>
             <button id="admin-hof-cancel-edit" type="button" class="admin-secondary-btn hidden rounded-xl px-4 py-2 text-xs font-semibold">Cancel edit</button>
           </div>
         </form>
         <div id="admin-hof-list" class="space-y-2 text-xs text-slate-300"></div>
+      </div>
+
+      <div data-admin-panel="grants" class="glass-card rounded-2xl p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="font-bold text-white">Manual Pro Activation Requests</h3>
+          <span id="admin-pending-requests-count" class="rounded-full border border-borderc px-2 py-0.5 text-[10px] font-bold text-skyc">0 pending</span>
+        </div>
+        <div id="admin-pro-requests-list" class="space-y-2 text-xs text-slate-300">Loading requests...</div>
+      </div>
+
+      <div data-admin-panel="grants" class="glass-card rounded-2xl p-5 space-y-4">
+        <div>
+          <h3 class="font-bold text-white">Grant Pro Subscription or Badge by User</h3>
+          <p class="mt-1 text-xs text-slate-400">Grant 1 month, 6 months, 1 year Pro, any badge combination, or list the user in Hall of Fame.</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <input id="admin-user-search" type="search" placeholder="Search @username or name" aria-label="Search user by username" class="min-w-0 flex-1 rounded-xl border border-borderc bg-obsidian px-3 py-2 text-xs text-white" />
+          <button type="button" id="admin-user-search-btn" class="rounded-xl border border-skyc/40 bg-skyc/10 px-3.5 py-2 text-xs font-bold text-skyc">Find user</button>
+        </div>
+        <form id="admin-direct-grant-form" class="grid gap-3 md:grid-cols-2">
+          <label class="text-xs text-slate-300 md:col-span-2">Selected user
+            <select id="admin-user-select" name="target_user_id" required class="mt-1 w-full rounded-xl border border-borderc bg-obsidian px-3 py-2 text-xs text-white">
+              <option value="">Search or load users above...</option>
+            </select>
+          </label>
+          <label class="text-xs text-slate-300">Pro duration
+            <select name="pro_days" class="mt-1 w-full rounded-xl border border-borderc bg-obsidian px-3 py-2 text-xs text-white">
+              <option value="0">Badge only (no Pro change)</option>
+              <option value="30">1 Month Pro (30 days)</option>
+              <option value="180">6 Months Pro (180 days)</option>
+              <option value="365">1 Year Pro (365 days)</option>
+            </select>
+          </label>
+          <div class="space-y-1 text-xs text-slate-300">
+            <span class="block font-semibold text-white">Badges to grant</span>
+            <div class="flex flex-wrap gap-2 pt-1">
+              <label class="inline-flex items-center gap-1"><input type="checkbox" name="badges" value="developer" class="accent-skyc" /> Developer</label>
+              <label class="inline-flex items-center gap-1"><input type="checkbox" name="badges" value="designer" class="accent-ember" /> Designer</label>
+              <label class="inline-flex items-center gap-1"><input type="checkbox" name="badges" value="contributor" class="accent-mint" /> Contributor</label>
+              <label class="inline-flex items-center gap-1"><input type="checkbox" name="badges" value="founder" class="accent-amberc" /> Founder</label>
+            </div>
+          </div>
+          <label class="flex items-center gap-2 text-xs text-slate-200 md:col-span-2">
+            <input id="admin-grant-hof-toggle" name="add_to_hof" type="checkbox" class="accent-mint" /> Also feature in Hall of Fame
+          </label>
+          <div id="admin-grant-hof-fields" class="hidden grid gap-2 md:col-span-2 md:grid-cols-2">
+            <label class="admin-field">Hall of Fame category<input name="hof_category" maxlength="50" placeholder="e.g. Founding Contributor" class="rounded-xl border border-borderc bg-obsidian px-3 py-2 text-xs text-white" /></label>
+            <label class="admin-field">Contribution credit<input name="hof_credit" maxlength="200" placeholder="e.g. Custom badge pack design" class="rounded-xl border border-borderc bg-obsidian px-3 py-2 text-xs text-white" /></label>
+            <label class="text-xs text-slate-300 md:col-span-2">User portrait photo (optional)<input name="photo" type="file" accept="image/png,image/jpeg,image/webp" class="mt-1 block w-full text-xs text-slate-400" /></label>
+          </div>
+          <div class="md:col-span-2">
+            <button type="submit" class="admin-primary-btn rounded-xl px-4 py-2 text-xs font-bold">Grant Reward</button>
+          </div>
+        </form>
+      </div>
+
+      <div data-admin-panel="grants" class="glass-card rounded-2xl p-5 space-y-4">
+        <div>
+          <h3 class="font-bold text-white">Promo &amp; Prize Codes</h3>
+          <p class="mt-1 text-xs text-slate-400">Create codes designers/developers or beta users can redeem for Pro time and badges.</p>
+        </div>
+        <form id="admin-promo-form" class="grid gap-3 md:grid-cols-3">
+          <label class="admin-field">Code (4–24 chars)<input name="code" minlength="4" maxlength="24" required pattern="[A-Za-z0-9_-]{4,24}" placeholder="DESIGNER1Y" class="rounded-xl border border-borderc bg-obsidian px-3 py-2 text-xs uppercase text-white" /></label>
+          <label class="text-xs text-slate-300">Pro duration
+            <select name="pro_days" class="mt-1 w-full rounded-xl border border-borderc bg-obsidian px-3 py-2 text-xs text-white">
+              <option value="0">Badge only</option>
+              <option value="30">1 Month (30d)</option>
+              <option value="180">6 Months (180d)</option>
+              <option value="365" selected>1 Year (365d)</option>
+            </select>
+          </label>
+          <label class="text-xs text-slate-300">Max uses<input name="max_uses" type="number" min="1" max="10000" value="1" required class="mt-1 w-full rounded-xl border border-borderc bg-obsidian px-3 py-2 text-xs text-white" /></label>
+          <div class="flex flex-wrap items-center gap-3 text-xs text-slate-300 md:col-span-2">
+            <span class="font-semibold text-white">Grant badges:</span>
+            <label class="inline-flex items-center gap-1"><input type="checkbox" name="badges" value="developer" class="accent-skyc" /> Developer</label>
+            <label class="inline-flex items-center gap-1"><input type="checkbox" name="badges" value="designer" class="accent-ember" /> Designer</label>
+            <label class="inline-flex items-center gap-1"><input type="checkbox" name="badges" value="contributor" class="accent-mint" /> Contributor</label>
+          </div>
+          <label class="text-xs text-slate-300">Expires at (optional)<input name="expires_at" type="datetime-local" class="mt-1 w-full rounded-xl border border-borderc bg-obsidian px-3 py-2 text-xs text-white" /></label>
+          <div class="md:col-span-3">
+            <button type="submit" class="admin-primary-btn rounded-xl px-4 py-2 text-xs font-bold">Create Promo Code</button>
+          </div>
+        </form>
+        <div id="admin-promo-list" class="space-y-2 text-xs text-slate-300"></div>
+      </div>
+
+      <div data-admin-panel="grants" class="glass-card rounded-2xl p-5 space-y-3">
+        <h3 class="font-bold text-white">Displayed Pro Plan Pricing Labels</h3>
+        <form id="admin-pricing-form" class="grid gap-3 md:grid-cols-2">
+          <label class="admin-field">Monthly label<input name="monthlyLabel" maxlength="80" required placeholder="$2.99 / mo (₹199 / mo)" class="rounded-xl border border-borderc bg-obsidian px-3 py-2 text-xs text-white" /></label>
+          <label class="admin-field">Annual label<input name="annualLabel" maxlength="80" required placeholder="$29.99 / yr (₹1,999 / yr)" class="rounded-xl border border-borderc bg-obsidian px-3 py-2 text-xs text-white" /></label>
+          <div class="md:col-span-2">
+            <button type="submit" class="admin-primary-btn rounded-xl px-4 py-2 text-xs font-bold">Save Pricing Labels</button>
+          </div>
+        </form>
       </div>
       <div data-admin-panel="foods" class="glass-card rounded-2xl p-5 space-y-4">
         <div>
@@ -511,8 +701,13 @@
         <section class="space-y-2 rounded-xl border border-borderc bg-obsidian/50 p-3" aria-labelledby="account-details-title">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <h4 id="account-details-title" data-i18n="account_details" class="font-bold text-white">Account details</h4>
-            <span id="account-role-badge" class="hidden rounded-full border border-amberc/40 bg-amberc/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amberc">Admin</span>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span id="account-plan-summary" class="rounded-full border border-skyc/40 bg-skyc/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-skyc">Guest</span>
+              <span id="account-role-badge" class="hidden rounded-full border border-amberc/40 bg-amberc/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amberc">Admin</span>
+            </div>
           </div>
+          <div id="account-badges-list" class="hidden flex flex-wrap gap-1.5"></div>
+          <button type="button" id="btn-profile-upgrade" class="w-full rounded-lg border border-ember/40 bg-ember/10 px-3 py-1.5 text-[11px] font-semibold text-ember">Manage Plan / Redeem Promo Code</button>
           <div>
             <label for="account-email" class="text-slate-400" data-i18n="signed_in_email">Signed-in email</label>
             <input id="account-email" type="email" readonly class="mt-0.5 w-full rounded-lg border border-borderc bg-surface px-2.5 py-1.5 text-slate-300" />
@@ -613,12 +808,147 @@
     </section>
   </div>
 
-  <nav id="mobile-bottom-nav" class="md:hidden fixed inset-x-0 bottom-0 z-40 flex items-center justify-around border-t border-borderc bg-obsidian/95 px-2 py-1.5 backdrop-blur-md" aria-label="Mobile navigation">
-    <button type="button" data-tab="dashboard" data-i18n="nav_dashboard" aria-current="page" class="tab-btn active flex-1 rounded-lg px-2 py-2 text-[11px] font-semibold text-slate-300">Dashboard</button>
-    <button type="button" data-tab="nutrition" data-i18n="nav_nutrition" class="tab-btn flex-1 rounded-lg px-2 py-2 text-[11px] font-semibold text-slate-300">Nutrition</button>
-    <button type="button" data-tab="workouts" data-i18n="nav_workouts" class="tab-btn flex-1 rounded-lg px-2 py-2 text-[11px] font-semibold text-slate-300">Workouts</button>
-    <button type="button" data-tab="science" data-i18n="nav_progress" class="tab-btn flex-1 rounded-lg px-2 py-2 text-[11px] font-semibold text-slate-300">Progress</button>
-    <button type="button" id="mobile-nav-admin-btn" data-tab="admin" data-i18n="nav_admin" class="tab-btn hidden flex-1 rounded-lg px-2 py-2 text-[11px] font-semibold text-amberc">Admin</button>
+  <!-- Upgrade / Promo Redemption Modal -->
+  <div id="modal-upgrade" role="dialog" aria-modal="true" aria-labelledby="upgrade-modal-title" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+    <div class="glass-card w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl p-6 space-y-4 text-xs">
+      <div class="flex items-center justify-between gap-2">
+        <h3 id="upgrade-modal-title" class="text-base font-extrabold text-white">ApexSoma Pro</h3>
+        <button type="button" id="btn-upgrade-close" aria-label="Close upgrade dialog" class="text-slate-400 hover:text-white">&times;</button>
+      </div>
+      <p id="upgrade-status-copy" class="rounded-xl border border-borderc bg-obsidian/70 p-3 text-slate-200">Unlock full workout &amp; nutrition logging, AI Meal Photo Scan, and Posture Camera after your 7-day trial.</p>
+      <div class="grid grid-cols-2 gap-2.5">
+        <div class="rounded-xl border border-borderc bg-obsidian/60 p-3">
+          <div class="text-[10px] uppercase tracking-wide text-slate-400">Monthly Pro</div>
+          <div id="upgrade-price-monthly" class="mt-1 text-sm font-extrabold text-white">$2.99 / mo (₹199 / mo)</div>
+        </div>
+        <div class="rounded-xl border border-mint/40 bg-mint/10 p-3">
+          <div class="text-[10px] uppercase tracking-wide text-mint">Annual Pro (Best value)</div>
+          <div id="upgrade-price-annual" class="mt-1 text-sm font-extrabold text-white">$29.99 / yr (₹1,999 / yr)</div>
+        </div>
+      </div>
+      <form id="promo-redeem-form" class="space-y-2 rounded-xl border border-borderc bg-obsidian/60 p-3">
+        <label class="block font-semibold text-white" for="promo-code-input">Redeem Promo or Winner Code</label>
+        <div class="flex gap-2">
+          <input id="promo-code-input" name="code" maxlength="24" required placeholder="e.g. DESIGNER1Y" class="min-w-0 flex-1 rounded-lg border border-borderc bg-surface px-3 py-2 text-xs uppercase text-white" />
+          <button type="submit" class="rounded-lg bg-skyc px-3.5 py-2 font-bold text-obsidian">Redeem</button>
+        </div>
+      </form>
+      <form id="pro-request-form" class="space-y-2.5 rounded-xl border border-borderc bg-obsidian/60 p-3">
+        <div class="font-semibold text-white">Request Pro Activation</div>
+        <p class="text-[11px] text-slate-400">Send a manual Pro activation request for early-access review. Viewing your history, JSON Backup Export, and joining Contests always remain open.</p>
+        <label class="block text-slate-300">Preferred plan
+          <select name="plan_choice" class="mt-1 w-full rounded-lg border border-borderc bg-surface px-3 py-2 text-xs text-white">
+            <option value="monthly">Monthly Pro</option>
+            <option value="annual">Annual Pro (1 Year)</option>
+          </select>
+        </label>
+        <label class="block text-slate-300">Note or handle (optional)
+          <input name="note" maxlength="160" placeholder="Optional contributor note or contact handle" class="mt-1 w-full rounded-lg border border-borderc bg-surface px-3 py-2 text-xs text-white" />
+        </label>
+        <button id="btn-pro-request-submit" type="submit" class="w-full rounded-xl bg-ember py-2.5 font-bold text-white">Request Manual Pro Access</button>
+        <p id="pro-request-status" class="hidden text-[11px] text-mint"></p>
+      </form>
+    </div>
+  </div>
+
+  <!-- Admin Winner Reward Builder Modal -->
+  <div id="modal-winner-grant" role="dialog" aria-modal="true" aria-labelledby="winner-grant-title" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+    <div class="glass-card w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl p-6 space-y-4 text-xs">
+      <div class="flex items-center justify-between gap-2">
+        <h3 id="winner-grant-title" class="text-base font-extrabold text-white">Approve Winner &amp; Grant Rewards</h3>
+        <button type="button" id="btn-winner-grant-close" aria-label="Close winner modal" class="text-slate-400 hover:text-white">&times;</button>
+      </div>
+      <form id="admin-winner-grant-form" class="space-y-3">
+        <input type="hidden" name="contest_entry_id" />
+        <input type="hidden" name="target_user_id" />
+        <label class="block text-slate-300">Display name
+          <input name="display_name" maxlength="80" required class="mt-1 w-full rounded-xl border border-borderc bg-obsidian px-3 py-2 text-xs text-white" />
+        </label>
+        <label class="block text-slate-300">Username
+          <input name="username" maxlength="21" required class="mt-1 w-full rounded-xl border border-borderc bg-obsidian px-3 py-2 text-xs text-white" />
+        </label>
+        <label class="block text-slate-300">Hall of Fame category
+          <input name="category" maxlength="50" required class="mt-1 w-full rounded-xl border border-borderc bg-obsidian px-3 py-2 text-xs text-white" />
+        </label>
+        <label class="block text-slate-300">Achievement / Credit
+          <input name="credit" maxlength="200" required class="mt-1 w-full rounded-xl border border-borderc bg-obsidian px-3 py-2 text-xs text-white" />
+        </label>
+        <label class="block text-slate-300">Pro subscription grant
+          <select name="pro_days" class="mt-1 w-full rounded-xl border border-borderc bg-obsidian px-3 py-2 text-xs text-white">
+            <option value="0">Badge + Hall of Fame only</option>
+            <option value="30">1 Month Pro (30d)</option>
+            <option value="180">6 Months Pro (180d)</option>
+            <option value="365" selected>1 Year Pro (365d)</option>
+          </select>
+        </label>
+        <div class="space-y-1">
+          <span class="block font-semibold text-white">Badges</span>
+          <div class="flex flex-wrap gap-3 text-slate-300">
+            <label class="inline-flex items-center gap-1.5"><input type="checkbox" name="badges" value="developer" checked class="accent-skyc" /> Developer</label>
+            <label class="inline-flex items-center gap-1.5"><input type="checkbox" name="badges" value="designer" class="accent-ember" /> Designer</label>
+            <label class="inline-flex items-center gap-1.5"><input type="checkbox" name="badges" value="contributor" class="accent-mint" /> Contributor</label>
+            <label class="inline-flex items-center gap-1.5"><input type="checkbox" name="badges" value="founder" class="accent-amberc" /> Founder</label>
+          </div>
+        </div>
+        <label class="block text-slate-300">Winner portrait photo (optional — winner can also upload once selected)
+          <input name="photo" type="file" accept="image/png,image/jpeg,image/webp" class="mt-1 block w-full text-xs text-slate-400" />
+        </label>
+        <button type="submit" class="w-full rounded-xl bg-mint py-2.5 font-bold text-obsidian">Approve Winner &amp; Publish to Hall of Fame</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Workout Focus Mode Overlay -->
+  <div id="modal-workout-focus" role="dialog" aria-modal="true" aria-labelledby="focus-mode-title" class="fixed inset-0 z-50 hidden flex-col items-center justify-between bg-obsidian/98 p-6 backdrop-blur-xl">
+    <div class="flex w-full max-w-md items-center justify-between">
+      <div>
+        <div class="text-[10px] font-bold uppercase tracking-widest text-mint">Focus Mode</div>
+        <h2 id="focus-mode-title" class="text-lg font-extrabold text-white">Workout Session</h2>
+      </div>
+      <button type="button" id="btn-focus-mode-close" class="rounded-xl border border-borderc bg-surface px-3.5 py-2 text-xs font-bold text-slate-200">Exit</button>
+    </div>
+    <div class="flex w-full max-w-md flex-col items-center gap-6 text-center">
+      <div>
+        <div class="text-xs uppercase tracking-wider text-slate-400">Rest Timer</div>
+        <div id="focus-timer-display" class="mt-2 font-mono text-7xl font-extrabold tabular-nums tracking-tight text-mint">01:00</div>
+      </div>
+      <div class="grid w-full grid-cols-3 gap-2">
+        <button type="button" data-focus-sec="45" class="rounded-xl border border-borderc bg-surface py-3 text-sm font-bold text-slate-200">45s</button>
+        <button type="button" data-focus-sec="60" class="rounded-xl border border-borderc bg-surface py-3 text-sm font-bold text-slate-200">60s</button>
+        <button type="button" data-focus-sec="90" class="rounded-xl border border-borderc bg-surface py-3 text-sm font-bold text-slate-200">90s</button>
+      </div>
+      <div class="flex w-full gap-2">
+        <button type="button" id="btn-focus-timer-toggle" class="flex-1 rounded-xl bg-ember py-3.5 text-sm font-extrabold text-white shadow-glowEmber">Start Rest</button>
+        <button type="button" id="btn-focus-timer-reset" class="rounded-xl border border-borderc bg-surface px-5 py-3.5 text-sm font-bold text-slate-200">Reset</button>
+      </div>
+    </div>
+    <div class="w-full max-w-md rounded-2xl border border-borderc bg-surface/70 p-4 text-center">
+      <div id="focus-completion-readout" class="font-mono text-sm font-bold text-skyc">0 of 0 exercises completed</div>
+      <p class="mt-1 text-[11px] text-slate-400">Vibration &amp; audio chime trigger automatically when rest completes.</p>
+    </div>
+  </div>
+
+  <nav id="mobile-bottom-nav" class="md:hidden fixed inset-x-0 bottom-0 z-40 flex items-center justify-around border-t border-borderc bg-obsidian/90 px-1.5 py-1.5 backdrop-blur-xl" aria-label="Mobile navigation">
+    <button type="button" data-tab="dashboard" aria-current="page" class="tab-btn active flex flex-1 flex-col items-center gap-0.5 rounded-xl px-1.5 py-1.5 text-[10px] font-semibold text-slate-300">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+      <span data-i18n="nav_dashboard">Dashboard</span>
+    </button>
+    <button type="button" data-tab="nutrition" class="tab-btn flex flex-1 flex-col items-center gap-0.5 rounded-xl px-1.5 py-1.5 text-[10px] font-semibold text-slate-300">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>
+      <span data-i18n="nav_nutrition">Nutrition</span>
+    </button>
+    <button type="button" data-tab="workouts" class="tab-btn flex flex-1 flex-col items-center gap-0.5 rounded-xl px-1.5 py-1.5 text-[10px] font-semibold text-slate-300">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6.5 6.5 11 11"/><path d="m21 21-1-1"/><path d="m3 3 1 1"/><path d="m18 22 4-4"/><path d="m2 6 4-4"/><path d="m3 10 7-7"/><path d="m14 21 7-7"/></svg>
+      <span data-i18n="nav_workouts">Workouts</span>
+    </button>
+    <button type="button" data-tab="science" class="tab-btn flex flex-1 flex-col items-center gap-0.5 rounded-xl px-1.5 py-1.5 text-[10px] font-semibold text-slate-300">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+      <span data-i18n="nav_progress">Progress</span>
+    </button>
+    <button type="button" id="mobile-nav-admin-btn" data-tab="admin" class="tab-btn hidden flex flex-1 flex-col items-center gap-0.5 rounded-xl px-1.5 py-1.5 text-[10px] font-semibold text-amberc">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+      <span data-i18n="nav_admin">Admin</span>
+    </button>
   </nav>
 
   <div id="toast" role="status" aria-live="polite" class="fixed inset-x-4 bottom-20 md:bottom-5 z-50 hidden max-w-md items-center justify-between rounded-xl border border-mint/40 bg-surface px-4 py-2.5 text-xs font-semibold text-white shadow-xl sm:inset-x-auto sm:right-5">
