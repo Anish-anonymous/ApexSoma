@@ -5,6 +5,20 @@ import { t } from '../i18n/translations.js';
 import { trackEvent } from '../lib/telemetry.js';
 
 let editingMealIndex = null;
+let selectedPortion = 1;
+
+function scaleMeal(meal, multiplier = selectedPortion) {
+  const m = Number(multiplier) || 1;
+  const label = m === 1 ? meal.name : `${meal.name} (${m}x)`;
+  return {
+    name: label.slice(0, 80),
+    kcal: Math.round((Number(meal.kcal) || 0) * m),
+    pro: Math.round((Number(meal.pro) || 0) * m),
+    carb: Math.round((Number(meal.carb) || 0) * m),
+    fat: Math.round((Number(meal.fat) || 0) * m),
+    date: getTodayStr()
+  };
+}
 
 function getYesterdayStr() {
   const dt = new Date();
@@ -41,6 +55,35 @@ export function renderNutrition(ctx) {
   const today = getTodayStr();
   const yesterday = getYesterdayStr();
   const yesterdayMeals = state.loggedMeals.filter((meal) => meal.date === yesterday);
+
+  const frequentWrap = document.getElementById('frequent-meals-wrap');
+  const frequentBar = document.getElementById('frequent-meals-bar');
+  if (frequentWrap && frequentBar) {
+    const counts = new Map();
+    for (const m of state.loggedMeals) {
+      const baseName = String(m.name || '').replace(/\s*\(\d+(?:\.\d+)?x\)\s*$/i, '').trim();
+      const key = baseName.toLowerCase();
+      if (!key) continue;
+      const prev = counts.get(key) || { count: 0, meal: { ...m, name: baseName } };
+      prev.count += 1;
+      prev.meal = { ...m, name: baseName };
+      counts.set(key, prev);
+    }
+    const topFrequent = [...counts.values()]
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 4)
+      .map((entry) => entry.meal);
+    ctx._frequentMeals = topFrequent;
+    if (topFrequent.length) {
+      frequentBar.innerHTML = topFrequent.map((m, idx) =>
+        `<button type="button" data-quick-freq="${idx}" class="compact-btn rounded-full border border-ember/40 bg-ember/10 px-3 py-1 text-xs font-semibold text-white hover:bg-ember/20">+ ${escapeHtml(m.name)} <span class="text-slate-300">(${Math.round(Number(m.kcal) * selectedPortion)})</span></button>`
+      ).join('');
+      frequentWrap.classList.remove('hidden');
+    } else {
+      frequentWrap.classList.add('hidden');
+      frequentBar.innerHTML = '';
+    }
+  }
 
   const recentBar = document.getElementById('recent-meals-bar');
   if (recentBar) {
@@ -106,12 +149,43 @@ export function initNutritionView(ctx) {
     }
     const dish = ctx.globalFoods[Number(selectedValue)];
     if (!dish) return;
-    ctx.state.loggedMeals.push({ name: dish.name, kcal: dish.kcal, pro: dish.pro, carb: dish.carb, fat: dish.fat, date: getTodayStr() });
+    const scaled = scaleMeal(dish);
+    ctx.state.loggedMeals.push(scaled);
     ctx.saveState();
     ctx.renderDashboard();
     renderNutrition(ctx);
-    trackEvent('meal_logged', { source: 'catalog' }, ctx.cloudSession.user?.id);
-    ctx.toast(`Logged ${dish.name}`);
+    trackEvent('meal_logged', { source: 'catalog', portion: selectedPortion }, ctx.cloudSession.user?.id);
+    ctx.toast(`Logged ${scaled.name}`);
+  });
+
+  document.getElementById('portion-multiplier-group')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-portion]');
+    if (!btn) return;
+    selectedPortion = Number(btn.dataset.portion) || 1;
+    document.querySelectorAll('#portion-multiplier-group [data-portion]').forEach((b) => {
+      const active = Number(b.dataset.portion) === selectedPortion;
+      b.setAttribute('aria-pressed', String(active));
+      b.classList.toggle('bg-ember', active);
+      b.classList.toggle('text-white', active);
+      b.classList.toggle('font-bold', active);
+      b.classList.toggle('text-slate-300', !active);
+    });
+    renderNutrition(ctx);
+  });
+
+  document.getElementById('frequent-meals-bar')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-quick-freq]');
+    if (!btn) return;
+    if (!ctx.requireActivePlan('log meals', btn)) return;
+    const meal = ctx._frequentMeals?.[Number(btn.dataset.quickFreq)];
+    if (!meal) return;
+    const scaled = scaleMeal(meal);
+    ctx.state.loggedMeals.push(scaled);
+    ctx.saveState();
+    ctx.renderDashboard();
+    renderNutrition(ctx);
+    trackEvent('meal_logged', { source: 'frequent_chip', portion: selectedPortion }, ctx.cloudSession.user?.id);
+    ctx.toast(`Logged ${scaled.name}`);
   });
 
   document.getElementById('recent-meals-bar')?.addEventListener('click', (e) => {
@@ -134,12 +208,13 @@ export function initNutritionView(ctx) {
     if (!ctx.requireActivePlan('log meals', recentBtn)) return;
     const meal = ctx._recentUniqueMeals?.[Number(recentBtn.dataset.quickRecent)];
     if (!meal) return;
-    ctx.state.loggedMeals.push({ name: meal.name, kcal: meal.kcal, pro: meal.pro, carb: meal.carb, fat: meal.fat, date: getTodayStr() });
+    const scaled = scaleMeal(meal);
+    ctx.state.loggedMeals.push(scaled);
     ctx.saveState();
     ctx.renderDashboard();
     renderNutrition(ctx);
-    trackEvent('meal_logged', { source: 'recent_chip' }, ctx.cloudSession.user?.id);
-    ctx.toast(`Logged ${meal.name}`);
+    trackEvent('meal_logged', { source: 'recent_chip', portion: selectedPortion }, ctx.cloudSession.user?.id);
+    ctx.toast(`Logged ${scaled.name}`);
   });
 
   document.getElementById('logged-meals-list').addEventListener('click', (e) => {
