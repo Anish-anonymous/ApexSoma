@@ -17,7 +17,7 @@ import { t, TRANSLATIONS } from './i18n/translations.js';
 import { WORLD_FOODS, GOAL_WORKOUT_PLANS } from './data/catalog.js';
 import { trackEvent } from './lib/telemetry.js';
 import { renderNutrition, initNutritionView } from './views/nutrition.js';
-import { renderWorkouts, initWorkoutsView } from './views/workouts.js';
+import { renderWorkouts, initWorkoutsView, stopWorkoutTracker } from './views/workouts.js';
 import {
   convertCheckinInputs, renderProgress, renderCalendarAndScience,
   renderContests, renderHallOfFame, initProgressView
@@ -263,6 +263,11 @@ function applyTheme() {
   const isLight = ctx.state.theme === 'light';
   document.documentElement.classList.toggle('light', isLight);
   document.documentElement.classList.toggle('dark', !isLight);
+  document.getElementById('theme-icon-sun')?.classList.toggle('hidden', isLight);
+  document.getElementById('theme-icon-moon')?.classList.toggle('hidden', !isLight);
+  const label = document.getElementById('theme-toggle-label');
+  if (label) label.textContent = isLight ? 'Dark Mode' : 'Light Mode';
+  document.getElementById('btn-theme-toggle')?.setAttribute('aria-label', isLight ? 'Switch to dark mode' : 'Switch to light mode');
 }
 
 function applyI18n() {
@@ -779,24 +784,26 @@ async function activateCloudSession(session) {
   await loadContests();
 }
 
+function switchTab(target) {
+  const next = target === 'admin' && !ctx.cloudSession.isAdmin ? 'dashboard' : target;
+  if (next !== 'workouts') void stopWorkoutTracker();
+  ['dashboard', 'nutrition', 'workouts', 'science', 'admin'].forEach((id) => {
+    document.getElementById(`tab-${id}`)?.classList.toggle('hidden', id !== next);
+  });
+  document.querySelectorAll('[data-tab]').forEach((b) => {
+    const active = b.dataset.tab === next;
+    b.classList.toggle('active', active);
+    b.setAttribute('aria-current', active ? 'page' : 'false');
+    if (active) b.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+  });
+  trackEvent('tab_viewed', { tab: next }, ctx.cloudSession.user?.id);
+  if (next === 'admin') void loadAdminIfAuthorized();
+  if (next === 'science') void renderProgress(ctx);
+}
+
 // Navigation (shared by desktop header & mobile bottom bar)
 document.querySelectorAll('[data-tab]').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    const target = btn.dataset.tab;
-    if (target === 'admin' && !ctx.cloudSession.isAdmin) return;
-    ['dashboard', 'nutrition', 'workouts', 'science', 'admin'].forEach((id) => {
-      document.getElementById(`tab-${id}`)?.classList.toggle('hidden', id !== target);
-    });
-    document.querySelectorAll('[data-tab]').forEach((b) => {
-      const active = b.dataset.tab === target;
-      b.classList.toggle('active', active);
-      b.setAttribute('aria-current', active ? 'page' : 'false');
-      if (active) b.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
-    });
-    trackEvent('tab_viewed', { tab: target }, ctx.cloudSession.user?.id);
-    if (target === 'admin') void loadAdminIfAuthorized();
-    if (target === 'science') void renderProgress(ctx);
-  });
+  btn.addEventListener('click', () => switchTab(btn.dataset.tab));
 });
 
 document.getElementById('btn-dash-log-meal')?.addEventListener('click', () => {
@@ -1170,6 +1177,8 @@ document.getElementById('btn-signout').addEventListener('click', async () => {
     ctx.state = loadState(GUEST_STORAGE_KEY);
     ctx.myContestEntries = [];
     resetAdminModuleState();
+    document.getElementById('tab-admin')?.classList.add('hidden');
+    switchTab('dashboard');
     renderAll();
     await loadContests();
     closeAccessibleModal(authModal);
@@ -1207,6 +1216,8 @@ document.getElementById('btn-install-pwa').addEventListener('click', async () =>
           ctx.state = loadState(GUEST_STORAGE_KEY);
           ctx.myContestEntries = [];
           resetAdminModuleState();
+          document.getElementById('tab-admin')?.classList.add('hidden');
+          switchTab('dashboard');
           renderAll();
           await loadContests();
         } else if (event === 'SIGNED_IN' && session?.user && session.user.id !== ctx.cloudSession.user?.id) {
