@@ -1,4 +1,4 @@
-const CACHE_NAME = 'apexsoma-v6';
+const CACHE_NAME = 'apexsoma-v7';
 const appAsset = (path) => new URL(path, self.registration.scope).href;
 const CORE_ASSETS = [
   appAsset('./'),

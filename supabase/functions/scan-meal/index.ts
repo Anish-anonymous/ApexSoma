@@ -47,6 +47,24 @@ Deno.serve(async (req: Request) => {
       return new Response(JSON.stringify({ error: 'Invalid session' }), { status: 401, headers: corsHeaders });
     }
 
+    // 1b. Enforce 7-day Trial or Active Pro plan
+    const { data: hasPlan, error: planErr } = await supabase.rpc('has_active_plan', {
+      p_uid: user.id
+    });
+    if (planErr) {
+      console.error('scan-meal plan check error:', planErr.message);
+      return new Response(JSON.stringify({ error: 'Could not verify subscription status' }), { status: 500, headers: corsHeaders });
+    }
+    if (!hasPlan) {
+      return new Response(
+        JSON.stringify({
+          error: 'Your 7-day free trial has ended. Upgrade to Pro to keep using AI Meal Photo Scan.',
+          code: 'PLAN_EXPIRED'
+        }),
+        { status: 403, headers: corsHeaders }
+      );
+    }
+
     // 2. Durable Rate Limit per User via Postgres RPC
     const { data: allowed, error: quotaErr } = await supabase.rpc('check_and_increment_scan_quota', {
       p_max_per_hour: MAX_SCANS_PER_HOUR

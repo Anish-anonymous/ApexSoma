@@ -36,6 +36,7 @@ export async function scanMealPhoto(file) {
     const err = await resp.json().catch(() => ({}));
     return {
       mode: 'manual',
+      code: err.code || null,
       previewUrl: dataUrl,
       message: err.error || 'Vision scan unavailable. Select the dish manually below.'
     };
