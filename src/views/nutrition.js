@@ -69,7 +69,7 @@ export function renderNutrition(ctx) {
     ctx._recentUniqueMeals = uniqueRecent;
   }
 
-  const list = document.getElementById('logged-meals-list');
+    const list = document.getElementById('logged-meals-list');
   const todayMeals = state.loggedMeals
     .map((meal, index) => ({ meal, index }))
     .filter(({ meal }) => meal.date === today);
@@ -97,7 +97,8 @@ export function renderNutrition(ctx) {
 }
 
 export function initNutritionView(ctx) {
-  document.getElementById('btn-log-world-food').addEventListener('click', () => {
+  document.getElementById('btn-log-world-food').addEventListener('click', (e) => {
+    if (!ctx.requireActivePlan('log meals', e.currentTarget)) return;
     const selectedValue = document.getElementById('world-food-select').value;
     if (selectedValue === '') {
       ctx.toast('Choose a matching meal before logging.');
@@ -115,6 +116,7 @@ export function initNutritionView(ctx) {
 
   document.getElementById('recent-meals-bar')?.addEventListener('click', (e) => {
     if (e.target.closest('#btn-copy-yesterday')) {
+      if (!ctx.requireActivePlan('copy yesterday meals', e.target.closest('#btn-copy-yesterday'))) return;
       const yesterday = getYesterdayStr();
       const yMeals = ctx.state.loggedMeals.filter((m) => m.date === yesterday);
       if (!yMeals.length) return;
@@ -129,6 +131,7 @@ export function initNutritionView(ctx) {
     }
     const recentBtn = e.target.closest('[data-quick-recent]');
     if (!recentBtn) return;
+    if (!ctx.requireActivePlan('log meals', recentBtn)) return;
     const meal = ctx._recentUniqueMeals?.[Number(recentBtn.dataset.quickRecent)];
     if (!meal) return;
     ctx.state.loggedMeals.push({ name: meal.name, kcal: meal.kcal, pro: meal.pro, carb: meal.carb, fat: meal.fat, date: getTodayStr() });
@@ -142,6 +145,7 @@ export function initNutritionView(ctx) {
   document.getElementById('logged-meals-list').addEventListener('click', (e) => {
     const edit = e.target.closest('[data-edit-meal]');
     if (edit) {
+      if (!ctx.requireActivePlan('edit logged meals', edit)) return;
       editingMealIndex = Number(edit.dataset.editMeal);
       const meal = ctx.state.loggedMeals[editingMealIndex];
       if (!meal) return;
@@ -154,13 +158,15 @@ export function initNutritionView(ctx) {
     }
     const btn = e.target.closest('[data-rm-meal]');
     if (!btn) return;
+    if (!ctx.requireActivePlan('remove logged meals', btn)) return;
     ctx.state.loggedMeals.splice(Number(btn.dataset.rmMeal), 1);
     ctx.saveState();
     ctx.renderDashboard();
     renderNutrition(ctx);
   });
 
-  document.getElementById('btn-clear-meals').addEventListener('click', () => {
+  document.getElementById('btn-clear-meals').addEventListener('click', (e) => {
+    if (!ctx.requireActivePlan('clear meals', e.currentTarget)) return;
     const today = getTodayStr();
     const clearedMeals = ctx.state.loggedMeals.filter((meal) => meal.date === today);
     if (!clearedMeals.length) return;
@@ -219,6 +225,7 @@ export function initNutritionView(ctx) {
 
   document.getElementById('custom-meal-form').addEventListener('submit', (e) => {
     e.preventDefault();
+    if (!ctx.requireActivePlan('log custom meals', e.currentTarget)) return;
     const values = new FormData(e.currentTarget);
     const parsed = normalizeMealEntry({
       name: values.get('name'),
@@ -243,6 +250,10 @@ export function initNutritionView(ctx) {
   document.getElementById('food-photo-input').addEventListener('change', async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (!ctx.requireActivePlan('scan meal photos', e.target)) {
+      e.target.value = '';
+      return;
+    }
     const statusEl = document.getElementById('photo-scan-status');
     if (ctx.featureFlags && ctx.featureFlags.photoMeals === false) {
       statusEl.textContent = t(ctx.state.profile.language, 'feature_disabled_scan');
@@ -255,6 +266,8 @@ export function initNutritionView(ctx) {
       return;
     }
     statusEl.textContent = 'Stripping EXIF metadata & scanning...';
+    const radarEl = document.getElementById('photo-scan-radar');
+    radarEl?.classList.remove('hidden');
     try {
       const res = await scanMealPhoto(file);
       const img = document.getElementById('food-photo-preview');
@@ -278,13 +291,15 @@ export function initNutritionView(ctx) {
         openAccessibleModal(document.getElementById('modal-meal-edit'), document.getElementById('food-photo-input').parentElement);
         trackEvent('meal_scan_ok', { confidence: conf }, ctx.cloudSession.user?.id);
       } else {
+        if (res.code === 'PLAN_EXPIRED') ctx.openUpgradeModal(document.getElementById('food-photo-input').parentElement);
         statusEl.textContent = res.message;
-        trackEvent('meal_scan_failed', { reason: 'manual_fallback' }, ctx.cloudSession.user?.id);
+        trackEvent('meal_scan_failed', { reason: res.code === 'PLAN_EXPIRED' ? 'plan_expired' : 'manual_fallback' }, ctx.cloudSession.user?.id);
       }
     } catch (err) {
       statusEl.textContent = `Photo scan failed: ${err instanceof Error ? err.message : 'Unexpected error'}`;
       trackEvent('meal_scan_failed', { reason: 'exception' }, ctx.cloudSession.user?.id);
     } finally {
+      radarEl?.classList.add('hidden');
       e.target.value = '';
     }
   });

@@ -90,7 +90,31 @@ export function renderWorkouts(ctx) {
       </div>
     </div>
   `}).join('');
-  document.getElementById('workout-completion-text').textContent = t(state.profile.language, 'exercise_completion', { done: doneCount, total: list.length });
+  const completionText = t(state.profile.language, 'exercise_completion', { done: doneCount, total: list.length });
+  document.getElementById('workout-completion-text').textContent = completionText;
+  const focusComp = document.getElementById('focus-completion-readout');
+  if (focusComp) focusComp.textContent = completionText;
+  const focusTitle = document.getElementById('focus-mode-title');
+  if (focusTitle) focusTitle.textContent = `${day.day}: ${day.title}`;
+}
+
+function playRestCompleteCue(soundEnabled = true) {
+  try { navigator.vibrate?.([120, 60, 180]); } catch (_) {}
+  if (!soundEnabled) return;
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ac = new AudioCtx();
+    const osc = ac.createOscillator();
+    const gain = ac.createGain();
+    osc.type = 'sine';
+    osc.frequency.value = 880;
+    gain.gain.value = 0.08;
+    osc.connect(gain);
+    gain.connect(ac.destination);
+    osc.start();
+    osc.stop(ac.currentTime + 0.18);
+  } catch (_) {}
 }
 
 async function stopTracker() {
@@ -106,12 +130,18 @@ export function initWorkoutsView(ctx) {
       ? Math.max(0, Math.ceil((restTimerEndsAt - Date.now()) / 1000))
       : restTimerSeconds;
     restTimerSeconds = remaining;
-    document.getElementById('timer-display').textContent = `${String(Math.floor(remaining / 60)).padStart(2, '0')}:${String(remaining % 60).padStart(2, '0')}`;
+    const formattedTime = `${String(Math.floor(remaining / 60)).padStart(2, '0')}:${String(remaining % 60).padStart(2, '0')}`;
+    document.getElementById('timer-display').textContent = formattedTime;
+    const focusDisplay = document.getElementById('focus-timer-display');
+    if (focusDisplay) focusDisplay.textContent = formattedTime;
     if (isRunning && remaining === 0) {
       clearInterval(restTimerInterval);
       restTimerInterval = null;
       restTimerEndsAt = 0;
       document.getElementById('btn-timer-toggle').textContent = t(ctx.state.profile.language, 'timer_start');
+      const focusToggle = document.getElementById('btn-focus-timer-toggle');
+      if (focusToggle) focusToggle.textContent = 'Start Rest';
+      playRestCompleteCue(ctx.state.soundEnabled !== false);
       ctx.toast('Rest timer complete.');
     }
   }
@@ -134,6 +164,7 @@ export function initWorkoutsView(ctx) {
   document.getElementById('exercise-list').addEventListener('click', (e) => {
     const toggle = e.target.closest('[data-ex]');
     if (toggle) {
+      if (!ctx.requireActivePlan('track exercises', toggle)) return;
       const id = toggle.dataset.ex;
       ctx.state.completedExercises[id] = !ctx.state.completedExercises[id];
       ctx.saveState();
@@ -152,6 +183,7 @@ export function initWorkoutsView(ctx) {
   document.getElementById('exercise-list').addEventListener('change', (e) => {
     const input = e.target.closest('[data-log-field][data-log-ex]');
     if (!input) return;
+    if (!ctx.requireActivePlan('save workout weights and reps', input)) return;
     const rawValue = input.value === '' ? null : Number(input.value);
     const value = rawValue !== null && input.dataset.logField === 'weight' && ctx.state.profile.unitSystem === 'imperial'
       ? lbsToKg(rawValue)
@@ -166,7 +198,8 @@ export function initWorkoutsView(ctx) {
     ctx.saveState();
   });
 
-  document.getElementById('btn-finish-workout').addEventListener('click', () => {
+  document.getElementById('btn-finish-workout').addEventListener('click', (e) => {
+    if (!ctx.requireActivePlan('log completed workouts', e.currentTarget)) return;
     const today = getTodayStr();
     const env = ctx.state.workoutEnv === 'home' || ctx.state.profile.trainingPref === 'home_only' ? 'home' : 'gym';
     ctx.state.calendarLogs[today] = env;
@@ -209,7 +242,52 @@ export function initWorkoutsView(ctx) {
     if (restTimerSeconds <= 0) restTimerSeconds = 60;
     restTimerEndsAt = Date.now() + restTimerSeconds * 1000;
     document.getElementById('btn-timer-toggle').textContent = t(ctx.state.profile.language, 'timer_pause');
+    const focusToggle = document.getElementById('btn-focus-timer-toggle');
+    if (focusToggle) focusToggle.textContent = 'Pause';
     restTimerInterval = setInterval(updateRestTimer, 250);
+  });
+
+  const focusOverlay = document.getElementById('modal-workout-focus');
+  document.getElementById('btn-focus-mode-open')?.addEventListener('click', () => {
+    if (!focusOverlay) return;
+    focusOverlay.classList.remove('hidden');
+    focusOverlay.classList.add('flex');
+    updateRestTimer();
+  });
+  document.getElementById('btn-focus-mode-close')?.addEventListener('click', () => {
+    if (!focusOverlay) return;
+    focusOverlay.classList.add('hidden');
+    focusOverlay.classList.remove('flex');
+  });
+  focusOverlay?.addEventListener('click', (e) => {
+    const preset = e.target.closest('[data-focus-sec]');
+    if (preset) {
+      clearInterval(restTimerInterval);
+      restTimerInterval = null;
+      restTimerEndsAt = 0;
+      restTimerSeconds = Number(preset.dataset.focusSec);
+      const focusToggle = document.getElementById('btn-focus-timer-toggle');
+      if (focusToggle) focusToggle.textContent = 'Start Rest';
+      document.getElementById('btn-timer-toggle').textContent = t(ctx.state.profile.language, 'timer_start');
+      updateRestTimer();
+      return;
+    }
+    if (e.target.closest('#btn-focus-timer-reset')) {
+      clearInterval(restTimerInterval);
+      restTimerInterval = null;
+      restTimerEndsAt = 0;
+      restTimerSeconds = 60;
+      const focusToggle = document.getElementById('btn-focus-timer-toggle');
+      if (focusToggle) focusToggle.textContent = 'Start Rest';
+      document.getElementById('btn-timer-toggle').textContent = t(ctx.state.profile.language, 'timer_start');
+      updateRestTimer();
+      return;
+    }
+    if (e.target.closest('#btn-focus-timer-toggle')) {
+      document.getElementById('btn-timer-toggle')?.click();
+      const focusToggle = document.getElementById('btn-focus-timer-toggle');
+      if (focusToggle) focusToggle.textContent = restTimerInterval ? 'Pause' : 'Resume';
+    }
   });
 
   document.getElementById('btn-env-toggle').addEventListener('click', () => {
@@ -235,6 +313,11 @@ export function initWorkoutsView(ctx) {
     const video = document.getElementById('tracker-video');
 
     if (trackerMode === 'camera') {
+      if (!ctx.requireActivePlan('use Posture Camera', btn)) {
+        trackerMode = 'off';
+        panel.classList.add('hidden');
+        return;
+      }
       if (ctx.featureFlags && ctx.featureFlags.aiCamera === false) {
         statusEl.textContent = t(ctx.state.profile.language, 'feature_disabled_camera');
         return;
