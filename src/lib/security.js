@@ -36,7 +36,7 @@ export function sanitizeImportedState(raw, defaultState, todayStr = getTodayStr(
   const validSex = ['male', 'female'].includes(srcProf.sex) ? srcProf.sex : defaultState.profile.sex;
   const validBt = ['endomorph', 'mesomorph', 'ectomorph'].includes(srcProf.bodyType) ? srcProf.bodyType : defaultState.profile.bodyType;
   const validDiet = ['all', 'veg', 'egg', 'nonveg'].includes(srcProf.diet) ? srcProf.diet : 'all';
-  const validPref = ['hybrid', 'home_only'].includes(srcProf.trainingPref) ? srcProf.trainingPref : 'hybrid';
+  const validPref = ['hybrid', 'gym_only', 'home_only'].includes(srcProf.trainingPref) ? srcProf.trainingPref : 'hybrid';
   const validUnits = ['metric', 'imperial'].includes(srcProf.unitSystem) ? srcProf.unitSystem : 'metric';
   const validLang = ['en', 'hi', 'es', 'fr', 'de', 'ar'].includes(srcProf.language) ? srcProf.language : 'en';
 
@@ -129,6 +129,7 @@ export function sanitizeImportedState(raw, defaultState, todayStr = getTodayStr(
     activeWorkoutDay: Math.min(30, Math.max(0, Math.round(Number(raw.activeWorkoutDay) || 0))),
     profile: {
       name: String(srcProf.name || defaultState.profile.name).slice(0, 40),
+      phone: String(srcProf.phone || '').replace(/[^0-9+() -]/g, '').trim().slice(0, 24),
       sex: validSex,
       age: Math.min(100, Math.max(16, Math.round(Number(srcProf.age) || defaultState.profile.age))),
       weight: Math.min(300, Math.max(30, Number(srcProf.weight) || defaultState.profile.weight)),
